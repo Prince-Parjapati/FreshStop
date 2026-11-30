@@ -88,9 +88,11 @@ export function evaluateMath(expr: string | number | null | undefined): number {
 /** Original-app commission expression: "50+20" means successive percentages (50% then 20% => 60%). Plain "5" is 5%. */
 export function evaluateCommissionRate(str: string): number {
   if (!str) return 0;
+  const neg = /^\s*-/.test(str); // a leading minus means the commission is deducted instead of added
+  const sign = (n: number) => (neg ? -n : n);
   const parts = str.split('+').map((p) => parseFloat(p.replace(/[^0-9.]/g, ''))).filter((n) => !isNaN(n) && n > 0);
   if (!parts.length) return 0;
-  if (parts.length === 1) return parts[0]!;
+  if (parts.length === 1) return sign(parts[0]!);
   const remaining = parts.reduce((r, p) => r * (1 - p / 100), 1);
-  return Math.round((1 - remaining) * 10000) / 100;
+  return sign(Math.round((1 - remaining) * 10000) / 100);
 }

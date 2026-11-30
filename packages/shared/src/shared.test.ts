@@ -43,6 +43,8 @@ describe('calculator fields', () => {
   it('evaluates expressions safely', () => {
     expect(evaluateMath('10+20')).toBe(30); expect(evaluateMath('5*10')).toBe(50); expect(evaluateMath('50/2')).toBe(25);
     expect(evaluateMath('10+')).toBe(10); expect(evaluateMath('2+3*4')).toBe(14); expect(evaluateMath('(2+3)*4')).toBe(20);
+    expect(evaluateMath('50-2')).toBe(48); expect(evaluateMath('-5+2')).toBe(-3); expect(evaluateMath('-5')).toBe(-5); expect(evaluateMath('12*4+3')).toBe(51); expect(evaluateMath('(10+5)/3')).toBe(5); expect(evaluateMath('100-20-')).toBe(80);
+    expect(evaluateCommissionRate('-5')).toBe(-5); expect(evaluateCommissionRate('-50+20')).toBe(-60); expect(evaluateCommissionRate('50+20')).toBe(60); expect(evaluateCommissionRate('-')).toBe(0);
     expect(evaluateMath('abc')).toBe(0); expect(evaluateMath('1/0')).toBe(0); expect(evaluateMath('process.exit()')).toBe(0);
   });
   it('successive commission', () => { expect(evaluateCommissionRate('50+20')).toBe(60); expect(evaluateCommissionRate('5')).toBe(5); expect(evaluateCommissionRate('')).toBe(0); });

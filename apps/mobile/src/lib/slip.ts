@@ -13,7 +13,8 @@ const totals = (items: any[]) => ({ com: items.reduce((s, i) => s + i.commission
 export function slipHtml(d: SlipData): string {
   const lang = d.lang ?? 'en', l = L[lang], t = d.txn, isBill = t.type === 'SALE' || t.type === 'PURCHASE';
   const add = t.type === 'SALE' || (t.type === 'PURCHASE' && Math.abs(t.total_paise - totals(d.items).gross) === totals(d.items).com + totals(d.items).del && t.total_paise >= totals(d.items).gross);
-  const sg = add ? '+' : '-';
+  // a deducted (negative) commission flips the sign shown, so it never prints "+-₹100"
+  const sg = (v: number) => ((add ? v : -v) < 0 ? '-' : '+') + formatINR(Math.abs(v));
   const rows = d.items.map((i, n) => `<tr><td>${n + 1}</td><td>${esc(lang === 'hi' && i.item_name_hi ? i.item_name_hi : i.item_name)}</td><td>${i.qty} ${esc(i.unit)}</td><td>${formatINR(i.rate_paise)}</td><td class="r">${formatINR(i.gross_paise)}</td></tr>`).join('');
   const { com, del, gross } = totals(d.items);
   const prev = d.prevBalance ?? 0, closing = closingOf(t, prev);
@@ -22,7 +23,7 @@ export function slipHtml(d: SlipData): string {
 <h1>${esc(name || 'Mandi Khata')}</h1><div>${esc(d.shop.address)} ${d.shop.phone ? '📞 ' + esc(d.shop.phone) : ''}${d.shop.gstin ? ' · GSTIN ' + esc(d.shop.gstin) : ''}</div><hr/>
 <div class="b">${l[t.type as 'SALE'] ?? t.type}</div><div>${l.no}: ${esc(t.voucher_no)} · ${l.date}: ${esc(t.date)}</div><div>${l.party}: <b>${esc(d.party)}</b>${d.partyHi ? ' (' + esc(d.partyHi) + ')' : ''}</div>
 ${isBill ? `<table><tr><th>${l.sno}</th><th>${l.item}</th><th>${l.qty}</th><th>${l.rate}</th><th class="r">${l.amt}</th></tr>${rows}</table>
-<table><tr><td>${l.gross}</td><td class="r">${formatINR(gross)}</td></tr>${com ? `<tr><td>${l.com}</td><td class="r">${sg}${formatINR(com)}</td></tr>` : ''}${del ? `<tr><td>${l.del}</td><td class="r">${sg}${formatINR(del)}</td></tr>` : ''}<tr class="b"><td>${t.type === 'PURCHASE' ? l.net : l.cur}</td><td class="r">${formatINR(t.total_paise)}</td></tr></table>`
+<table><tr><td>${l.gross}</td><td class="r">${formatINR(gross)}</td></tr>${com ? `<tr><td>${l.com}</td><td class="r">${sg(com)}</td></tr>` : ''}${del ? `<tr><td>${l.del}</td><td class="r">${sg(del)}</td></tr>` : ''}<tr class="b"><td>${t.type === 'PURCHASE' ? l.net : l.cur}</td><td class="r">${formatINR(t.total_paise)}</td></tr></table>`
   : `<div class="box b">${l.amount}: ${formatINR(t.total_paise)} (${esc(t.mode)}${t.bank_name ? ' · ' + esc(t.bank_name) : ''}${t.cheque_no ? ' · #' + esc(t.cheque_no) : ''}${t.ref_no ? ' · ' + esc(t.ref_no) : ''})</div>`}
 ${t.narration ? `<div style="margin-top:6px">${l.narr}: ${esc(t.narration)}</div>` : ''}
 <div class="box"><div>${l.prev}: ${bal(prev, lang)}</div><div class="b">${t.type === 'RECEIPT' || t.type === 'PAYMENT' ? l.remain : l.total}: ${bal(closing, lang)}</div></div>
@@ -36,7 +37,7 @@ export function whatsappMessage(d: SlipData): string {
   let m = `🏪 *${(d.shop.name || 'Mandi Khata').toUpperCase()}*\n`; if (d.shop.phone) m += `📞 ${d.shop.phone}\n`;
   m += `${line}\n📄 *${l[t.type as 'SALE'] ?? t.type}*\n🔢 *${l.no}:* ${t.voucher_no}\n📅 *${l.date}:* ${t.date}\n👤 *${l.party}:* ${d.party}${d.partyHi ? ` (${d.partyHi})` : ''}\n${line}\n`;
   if (isBill) {
-    d.items.forEach((i, n) => { m += `${n + 1}. *${i.item_name}*\n   • ${i.qty} ${i.unit} @ ₹${(i.rate_paise / 100).toFixed(2)} = ₹${(i.gross_paise / 100).toFixed(2)}\n`; if (i.commission_paise || i.delivery_paise) m += `   • ${[i.commission_paise ? `${l.com}: ₹${(i.commission_paise / 100).toFixed(2)}` : '', i.delivery_paise ? `${l.del}: ₹${(i.delivery_paise / 100).toFixed(2)}` : ''].filter(Boolean).join(' | ')}\n`; });
+    d.items.forEach((i, n) => { m += `${n + 1}. *${i.item_name}*\n   • ${i.qty} ${i.unit} @ ₹${(i.rate_paise / 100).toFixed(2)} = ₹${(i.gross_paise / 100).toFixed(2)}\n`; if (i.commission_paise || i.delivery_paise) m += `   • ${[i.commission_paise ? `${l.com}: ${i.commission_paise < 0 ? '-' : ''}₹${(Math.abs(i.commission_paise) / 100).toFixed(2)}` : '', i.delivery_paise ? `${l.del}: ₹${(i.delivery_paise / 100).toFixed(2)}` : ''].filter(Boolean).join(' | ')}\n`; });
     m += `${line}\n• ${l.gross}: ${formatINR(gross)}\n`; if (com) m += `• ${l.com}: ${formatINR(com)}\n`; if (del) m += `• ${l.del}: ${formatINR(del)}\n`;
     m += `🧾 *${t.type === 'PURCHASE' ? l.net : l.cur}: ${formatINR(t.total_paise)}*\n`;
   } else m += `💰 *${l.amount}: ${formatINR(t.total_paise)}* (${t.mode})\n`;

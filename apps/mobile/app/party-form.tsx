@@ -6,7 +6,7 @@ import * as Contacts from 'expo-contacts';
 import { evaluateCommissionRate, evaluateMath, toPaise } from '@mandimart/shared';
 import { useRepo } from '../src/lib/useRepo';
 import { toHindi } from '../src/lib/translate';
-import { Banner, Button, Card, Field, Screen, T } from '../src/ui/kit';
+import { Banner, Button, Card, Field, NumberField, Screen, T } from '../src/ui/kit';
 
 const empty = { name: '', nameHi: '', phone: '', address: '', city: '', gstin: '', pan: '', bankName: '', bankAccountNo: '', bankIfsc: '', opening: '', com: '', creditDays: '', creditLimit: '' };
 export default function PartyForm() {
@@ -31,11 +31,11 @@ export default function PartyForm() {
   const save = async () => {
     const name = f.name.trim().replace(/\s+/g, ' '); if (name.length < 2) return setErr('Name is required');
     if (f.phone && !/^\d{10}$/.test(f.phone.replace(/\D/g, '').slice(-10))) return setErr('Enter a valid 10-digit phone number');
-    const com = evaluateCommissionRate(f.com); if (com > 100) return setErr('Commission cannot exceed 100%');
+    const com = evaluateCommissionRate(f.com); if (Math.abs(com) > 100) return setErr('Commission cannot exceed 100%');
     setBusy(true);
     try {
       const open = Math.abs(toPaise(evaluateMath(f.opening))) * (side === 'CR' ? -1 : 1);
-      const input = { name, nameHi: f.nameHi, type, phone: f.phone ? f.phone.replace(/\D/g, '').slice(-10) : undefined, address: f.address, city: f.city, gstin: f.gstin.toUpperCase(), pan: f.pan.toUpperCase(), bankName: f.bankName, bankAccountNo: f.bankAccountNo, bankIfsc: f.bankIfsc.toUpperCase(), openingPaise: open, commissionPct: com, creditDays: Number(f.creditDays) || undefined, creditLimitPaise: f.creditLimit ? toPaise(f.creditLimit) : undefined };
+      const input = { name, nameHi: f.nameHi, type, phone: f.phone ? f.phone.replace(/\D/g, '').slice(-10) : undefined, address: f.address, city: f.city, gstin: f.gstin.toUpperCase(), pan: f.pan.toUpperCase(), bankName: f.bankName, bankAccountNo: f.bankAccountNo, bankIfsc: f.bankIfsc.toUpperCase(), openingPaise: open, commissionPct: com, creditDays: Number(f.creditDays) || undefined, creditLimitPaise: f.creditLimit ? toPaise(Math.max(0, evaluateMath(f.creditLimit))) : undefined };
       if (id) await repo!.updateAccount(id, input); else { const dup = (await repo!.listAccounts({ search: name })).find((a: any) => a.name.toLowerCase() === name.toLowerCase()); if (dup) { setBusy(false); return setErr('A party with this name already exists'); } const nid = await repo!.addAccount(input); if (back === '1') return router.navigate({ pathname: '/(tabs)/entry', params: { party: nid } } as any); }
       router.back();
     } catch (e: any) { setErr(e.message); setBusy(false); }
@@ -51,10 +51,10 @@ export default function PartyForm() {
         <Field label="Phone" keyboardType="phone-pad" value={f.phone} onChangeText={set('phone')} />
         <Field label="Address" value={f.address} onChangeText={set('address')} /><Field label="City" value={f.city} onChangeText={set('city')} />
         <Card style={{ gap: 8 }}><T bold>Opening balance</T>
-          <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 2 }}><Field label="Amount ₹" keyboardType="decimal-pad" value={f.opening} onChangeText={set('opening')} /></View><View style={{ flex: 1, justifyContent: 'flex-end', gap: 6 }}><Button kind={side === 'DR' ? 'primary' : 'ghost'} label="DR (lena)" onPress={() => setSide('DR')} /></View><View style={{ flex: 1, justifyContent: 'flex-end' }}><Button kind={side === 'CR' ? 'primary' : 'ghost'} label="CR (dena)" onPress={() => setSide('CR')} /></View></View>
+          <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 2 }}><NumberField label="Opening amount ₹ (sign ignored, use DR/CR)" value={f.opening} onChangeText={set('opening')} /></View><View style={{ flex: 1, justifyContent: 'flex-end', gap: 6 }}><Button kind={side === 'DR' ? 'primary' : 'ghost'} label="DR (lena)" onPress={() => setSide('DR')} /></View><View style={{ flex: 1, justifyContent: 'flex-end' }}><Button kind={side === 'CR' ? 'primary' : 'ghost'} label="CR (dena)" onPress={() => setSide('CR')} /></View></View>
           <T size="xs" muted>DR = party owes you. CR = you owe the party.</T></Card>
         <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><View style={{ gap: 6 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><T size="xs" bold muted>Commission % (50+20 ok)</T><Pressable accessibilityLabel="Add plus to commission" hitSlop={{ top: 14, bottom: 14, left: 18, right: 18 }} onPress={() => { if (f.com && !/\+$/.test(f.com)) set('com')(f.com + '+'); }}><T size="xs" bold color="#16A34A">＋ add</T></Pressable></View><Field label=" " accessibilityLabel="Commission percent" keyboardType="decimal-pad" value={f.com} onChangeText={(v) => set('com')(v.replace(/[^0-9.+]/g, ''))} /></View></View><View style={{ flex: 1 }}><Field label="Credit days" keyboardType="number-pad" value={f.creditDays} onChangeText={set('creditDays')} /></View></View>
-        <Field label="Credit limit ₹ (warns when exceeded)" keyboardType="decimal-pad" value={f.creditLimit} onChangeText={set('creditLimit')} />
+        <NumberField label="Credit limit ₹ (warns when exceeded)" value={f.creditLimit} onChangeText={set('creditLimit')} />
         <Card style={{ gap: 8 }}><T bold>Tax & bank (optional)</T><Field label="GST No" autoCapitalize="characters" value={f.gstin} onChangeText={set('gstin')} /><Field label="PAN No" autoCapitalize="characters" value={f.pan} onChangeText={set('pan')} /><Field label="Bank name" value={f.bankName} onChangeText={set('bankName')} /><Field label="Account no." keyboardType="number-pad" value={f.bankAccountNo} onChangeText={set('bankAccountNo')} /><Field label="IFSC" autoCapitalize="characters" value={f.bankIfsc} onChangeText={set('bankIfsc')} /></Card>
         {!!err && <Banner tone="error" text={err} />}
         <Button label={id ? 'Save changes' : 'Add party'} onPress={save} loading={busy} />

@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Keyboard, Platform, Pressable, StatusBar, ScrollView, ScrollViewProps, Text, TextInput, View, ViewStyle, TextInputProps, StyleProp } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { formatINR } from '@mandimart/shared';
+import { evaluateCommissionRate, evaluateMath, formatINR } from '@mandimart/shared';
 import { useTheme } from './theme';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -137,4 +137,40 @@ export const SearchBar = ({ value, onChangeText, placeholder = 'Search' }: { val
 export const Empty = ({ icon = 'file-tray-outline', text }: { icon?: IconName; text: string }) => {
   const { c } = useTheme();
   return <View style={{ alignItems: 'center', padding: 36, gap: 10 }}><Ionicons name={icon} size={46} color={c.muted} /><Text style={{ color: c.muted, textAlign: 'center' }}>{text}</Text></View>;
+};
+
+/** True when the text is a calculation ("50-2", "12*4") rather than a plain (possibly negative) number. */
+export const isExpression = (v: string) => /[0-9).][+\-*/]./.test(v);
+const fmtNum = (n: number) => String(Number(n.toFixed(3)));
+/**
+ * Number input that accepts minus and calculator-style entry ("50-2", "12*4+3", "(10+5)/3"), shows the result live
+ * as "= 48" and replaces the expression with its result when you leave the field. Operator keys sit above the keypad.
+ * mode="percent" is for commission ("50+20" = successive percentages): only "+" is offered and the text is never collapsed.
+ */
+export const NumberField = ({ label, value, onChangeText, mode = 'calc', onFocus, onBlur, ...p }: Omit<TextInputProps, 'value' | 'onChangeText' | 'keyboardType'> & { label: string; value: string; onChangeText: (v: string) => void; error?: string; mode?: 'calc' | 'percent' }) => {
+  const { c } = useTheme(); const [focus, setFocus] = useState(false);
+  const pct = mode === 'percent';
+  const sanitize = (v: string) => (pct ? v.replace(/[–—−]/g, '-').replace(/[^0-9.+\-]/g, '').replace(/(?!^)-/g, '') : v.replace(/×/g, '*').replace(/÷/g, '/').replace(/[–—−]/g, '-').replace(/[^0-9.+\-*/()]/g, ''));
+  const expr = pct ? /\d\+\d/.test(value) : isExpression(value);
+  const negPct = pct && /^-\d/.test(value);
+  const hint = pct ? (expr || negPct ? ` = ${evaluateCommissionRate(value)}%` : '') : expr ? ` = ${fmtNum(evaluateMath(value))}` : '';
+  const collapse = () => { if (!pct && expr) onChangeText(fmtNum(evaluateMath(value))); };
+  const add = (op: string) => {
+    if (pct) { if (op === 'neg') onChangeText(value.startsWith('-') ? value.slice(1) : '-' + value); else if (value && !/[+\-]$/.test(value)) onChangeText(value + '+'); return; }
+    if (!value) { if (op === '-') onChangeText('-'); return; }
+    onChangeText(/[+\-*/]$/.test(value) ? value.slice(0, -1) + op : value + op);
+  };
+  const ops: [string, string, string][] = pct ? [['neg', '−', 'Deduct (start with minus)'], ['+', '+', 'Add percentage']] : [['+', '+', 'Plus'], ['-', '−', 'Minus'], ['*', '×', 'Times'], ['/', '÷', 'Divide']];
+  const key = (txt: string, a11y: string, onPress: () => void, strong?: boolean) => (
+    <Pressable key={a11y} accessibilityRole="button" accessibilityLabel={a11y} onPressIn={onPress} hitSlop={4} style={({ pressed }) => ({ minWidth: 44, minHeight: 38, paddingHorizontal: 12, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: strong ? c.primary : c.soft, opacity: pressed ? 0.8 : 1 })}>
+      <Text style={{ color: strong ? '#fff' : c.primary, fontWeight: '700', fontSize: 18 }}>{txt}</Text>
+    </Pressable>
+  );
+  return (
+    <View style={{ gap: 6 }}>
+      <Field label={`${label}${hint}`} accessibilityLabel={label} keyboardType="decimal-pad" value={value} onChangeText={(v) => onChangeText(sanitize(v))}
+        onFocus={(e) => { setFocus(true); onFocus?.(e); }} onBlur={(e) => { setFocus(false); collapse(); onBlur?.(e); }} onSubmitEditing={collapse} {...p} />
+      {focus && <View style={{ flexDirection: 'row', gap: 8 }}>{ops.map(([op, txt, a11y]) => key(txt, a11y, () => add(op)))}{!pct && expr ? key('=', 'Calculate', collapse, true) : null}</View>}
+    </View>
+  );
 };

@@ -4,7 +4,7 @@ import { Pressable, Text, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { evaluateCommissionRate, evaluateMath, formatINR, grossPaise, purchaseNet, saleNet, type PurchaseMode } from '@mandimart/shared';
 import { today, useRepo } from '../../src/lib/useRepo';
-import { Amount, Banner, Button, Card, Chip, ChipRow, Field, Screen, T } from '../../src/ui/kit';
+import { Amount, Banner, Button, Card, Chip, ChipRow, Field, NumberField, Screen, T } from '../../src/ui/kit';
 import { DatePicker } from '../../src/ui/DatePicker';
 import { Picker } from '../../src/ui/Picker';
 import { useTheme } from '../../src/ui/theme';
@@ -18,7 +18,6 @@ const UNITS = ['KG', 'PCS', 'BAG', 'DZN', 'CRATE'];
 const MODES: Mode[] = ['CASH', 'UPI', 'BANK', 'CHEQUE', 'NEFT'];
 const r2 = (n: number) => (Math.round(n * 100) / 100).toString();
 const paise = (s: string) => Math.round(evaluateMath(s) * 100);
-const clean = (v: string) => v.replace(/[^0-9.+\-*/()]/g, '');
 
 export default function Entry() {
   const repo = useRepo(); const { c } = useTheme(); const t = useT(); const router = useRouter();
@@ -109,8 +108,6 @@ export default function Entry() {
   const chip = (k: Kind, l: string) => <Chip key={k} label={l} on={kind === k} onPress={() => !editId && setKind(k)} />;
   const partyType = kind === 'PURCHASE' || kind === 'PAYMENT' ? 'SUPPLIER' : 'CUSTOMER';
   const partyOpts = parties.filter((p) => !editId || true).sort((a, b) => (a.type === partyType ? -1 : 1) - (b.type === partyType ? -1 : 1)).map((p) => ({ id: p.id, title: p.name_hi ? `${p.name} (${p.name_hi})` : p.name, sub: `${p.type === 'CUSTOMER' ? 'Customer' : 'Supplier'}${p.phone ? ' · ' + p.phone : ''}`, right: formatINR(Math.abs(p.balance)) + (p.balance > 0 ? ' Dr' : p.balance < 0 ? ' Cr' : '') }));
-  const plus = (i: number, k: 'qty' | 'rate') => <Pressable accessibilityLabel={`Add plus to ${k}`} onPress={() => { const cur = lines[i]![k]; if (cur && !/[+\-*/]$/.test(cur)) setLine(i, k, cur + '+'); }} hitSlop={8}><Text style={{ color: c.primary, fontWeight: '700', fontSize: 18 }}>＋</Text></Pressable>;
-  const hint = (s: string) => (/[+\-*/]/.test(s) ? ` = ${r2(evaluateMath(s))}` : '');
   return (
     <Screen top><ScrollView contentContainerStyle={{ gap: 14, paddingBottom: 110 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
       <T size="xl" bold>{editId ? 'Edit entry' : t('entry')}</T>
@@ -130,13 +127,13 @@ export default function Entry() {
             {!!l.itemName && <T size="sm" muted>{l.itemName}</T>}
             <ChipRow>{UNITS.map((u) => <Chip key={u} label={u} on={l.unit === u} onPress={() => patchLine(i, { unit: u })} />)}</ChipRow>
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              <View style={{ flex: 1 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T size="sm" muted>Qty{hint(l.qty)}</T>{plus(i, 'qty')}</View><Field label=" " accessibilityLabel="Quantity" keyboardType="decimal-pad" value={l.qty} onChangeText={(v) => setLine(i, 'qty', clean(v))} placeholder="0" /></View>
-              <View style={{ flex: 1 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T size="sm" muted>Rate ₹{hint(l.rate)}</T>{plus(i, 'rate')}</View><Field label=" " accessibilityLabel="Rate" keyboardType="decimal-pad" value={l.rate} onChangeText={(v) => setLine(i, 'rate', clean(v))} placeholder="0" /></View>
+              <View style={{ flex: 1 }}><NumberField label="Qty" value={l.qty} onChangeText={(v) => setLine(i, 'qty', v)} placeholder="0" /></View>
+              <View style={{ flex: 1 }}><NumberField label="Rate ₹" value={l.rate} onChangeText={(v) => setLine(i, 'rate', v)} placeholder="0" /></View>
             </View>
-            <Field label="Total amount ₹ (edit to change rate)" keyboardType="decimal-pad" value={l.total} onChangeText={(v) => setLine(i, 'total', clean(v))} placeholder="0" />
+            <NumberField label="Total amount ₹ (edit to change rate)" value={l.total} onChangeText={(v) => setLine(i, 'total', v)} placeholder="0" />
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              <View style={{ flex: 1 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T size="sm" muted>Commission %</T><Pressable accessibilityLabel="Add plus to commission" hitSlop={8} onPress={() => { if (l.com && !/\+$/.test(l.com)) patchLine(i, { com: l.com + '+' }); }}><Text style={{ color: c.primary, fontWeight: '700', fontSize: 18 }}>＋</Text></Pressable></View><Field label=" " keyboardType="decimal-pad" value={l.com} onChangeText={(v) => patchLine(i, { com: v.replace(/[^0-9.+]/g, '') })} placeholder="0" /></View>
-              <View style={{ flex: 1 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T size="sm" muted>Delivery ₹</T><Text accessible={false} importantForAccessibility="no" style={{ opacity: 0, fontSize: 18 }}>＋</Text></View><Field label=" " accessibilityLabel="Delivery" keyboardType="decimal-pad" value={l.del} onChangeText={(v) => patchLine(i, { del: clean(v) })} placeholder="0" /></View>
+              <View style={{ flex: 1 }}><NumberField mode="percent" label="Commission %" value={l.com} onChangeText={(v) => patchLine(i, { com: v })} placeholder="0" /></View>
+              <View style={{ flex: 1 }}><NumberField label="Delivery ₹" value={l.del} onChangeText={(v) => patchLine(i, { del: v })} placeholder="0" /></View>
             </View>
             <T muted>Line total: {formatINR(calc[i]!.net)}</T>
             {lines.length > 1 && <Button kind="ghost" label="Remove line" onPress={() => setLines((ls) => ls.filter((_, j) => j !== i))} />}
@@ -146,7 +143,7 @@ export default function Entry() {
           {!!party && <T size="sm" color="#FFFFFFCC">Balance after: {formatINR(Math.abs(after))} {after > 0 ? 'Dr' : after < 0 ? 'Cr' : ''}</T>}</Card>
         {overLimit && <Banner text={`Credit limit ${formatINR(party_.credit_limit_paise)} will be exceeded.`} />}
       </> : <>
-        <Field label="Amount ₹" keyboardType="decimal-pad" value={amt} onChangeText={(v) => setAmt(clean(v))} />
+        <NumberField label="Amount ₹" value={amt} onChangeText={setAmt} />
         {kind === 'EXPENSE' ? <Field label="Category (rent, labour, transport…)" value={cat} onChangeText={setCat} /> : <>
           <ChipRow>{MODES.map((m) => <Chip key={m} label={m} on={mode === m} onPress={() => setMode(m)} />)}</ChipRow>
           {mode !== 'CASH' && <Field label="Bank name" value={bank} onChangeText={setBank} />}
