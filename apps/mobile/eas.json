@@ -11,7 +11,10 @@
       "android": {
         "buildType": "apk"
       },
-      "channel": "apk"
+      "channel": "apk",
+      "env": {
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
+      }
     }
   }
 }
