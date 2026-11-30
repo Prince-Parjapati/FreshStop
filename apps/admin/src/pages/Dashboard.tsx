@@ -44,8 +44,8 @@ export default function Dashboard() {
       </div>
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="card lg:col-span-2"><h3 className="mb-4 font-bold">Signups · last 30 days</h3>
-          <div className="h-64"><ResponsiveContainer><AreaChart data={data.signups_30d}><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#0F8A4F" stopOpacity={0.35} /><stop offset="100%" stopColor="#0F8A4F" stopOpacity={0} /></linearGradient></defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} /><XAxis dataKey="d" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} /><YAxis allowDecimals={false} width={28} tickLine={false} axisLine={false} /><Tooltip /><Area type="monotone" dataKey="n" stroke="#0F8A4F" strokeWidth={2.5} fill="url(#g)" /></AreaChart></ResponsiveContainer></div></div>
+          <div className="h-64"><ResponsiveContainer><AreaChart data={data.signups_30d}><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#0B6E4F" stopOpacity={0.35} /><stop offset="100%" stopColor="#0B6E4F" stopOpacity={0} /></linearGradient></defs>
+            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} /><XAxis dataKey="d" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} /><YAxis allowDecimals={false} width={28} tickLine={false} axisLine={false} /><Tooltip /><Area type="monotone" dataKey="n" stroke="#0B6E4F" strokeWidth={2.5} fill="url(#g)" /></AreaChart></ResponsiveContainer></div></div>
         <div className="card"><h3 className="mb-4 font-bold">App versions in use</h3>
           {!versions.length && <p className="text-sm text-slate-500">No data yet.</p>}
           <ul className="space-y-3">{versions.map(([v, n]) => <li key={v}><div className="mb-1 flex justify-between text-sm"><span className="font-semibold">v{v}</span><span className="text-slate-500">{String(n)} users</span></div><div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800"><div className="h-2 rounded-full bg-brand" style={{ width: `${(Number(n) / vmax) * 100}%` }} /></div></li>)}</ul></div>
