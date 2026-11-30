@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import { KScroll as ScrollView } from '../src/ui/kit';
+import { Alert, Pressable, Text, View } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { evaluateMath, toPaise } from '@mandimart/shared';
 import { useRepo } from '../src/lib/useRepo';

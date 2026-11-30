@@ -6,7 +6,6 @@ import { useRepo } from '../../src/lib/useRepo';
 import { makePdf, printHtml, sendPdfToWhatsApp, sharePdf } from '../../src/lib/share';
 import { PdfPreview } from '../../src/ui/PdfPreview';
 import { slipHtml, whatsappMessage, type Lang } from '../../src/lib/slip';
-import { publicSettings } from '../../src/lib/shop';
 import { Amount, Banner, Button, Card, Screen, Segmented, T } from '../../src/ui/kit';
 import { useTheme } from '../../src/ui/theme';
 import { fmtDMY } from '../../src/ui/DatePicker';
@@ -21,7 +20,7 @@ export default function TxnDetail() {
   }, [repo, id]));
   if (!tx) return <Screen><Stack.Screen options={{ headerShown: true, title: 'Details' }} /><T muted>{repo ? 'Entry not found.' : 'Loading…'}</T></Screen>;
   const bill = tx.type === 'SALE' || tx.type === 'PURCHASE'; const editable = ['SALE', 'PURCHASE', 'RECEIPT', 'PAYMENT'].includes(tx.type);
-  const data = async () => { const co = await repo!.company(); const s = await publicSettings(); return { shop: { name: co?.name, nameHi: co?.name_hi, address: [co?.address, co?.city].filter(Boolean).join(', '), phone: co?.phone, gstin: co?.gstin, upi: s.upi_id }, txn: tx, items, party: tx.party_name ?? '', partyHi: tx.party_name_hi, prevBalance: prev, lang }; };
+  const data = async () => { const co = await repo!.company(); return { shop: { name: co?.name, nameHi: co?.name_hi, address: [co?.address, co?.city].filter(Boolean).join(', '), phone: co?.phone, gstin: co?.gstin }, txn: tx, items, party: tx.party_name ?? '', partyHi: tx.party_name_hi, prevBalance: prev, lang }; };
   const act = async (a: 'pdf' | 'print' | 'send' | 'preview') => {
     try {
       const d = await data(); const h = slipHtml(d);

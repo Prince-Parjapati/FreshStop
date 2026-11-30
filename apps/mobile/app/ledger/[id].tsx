@@ -7,7 +7,6 @@ import { DatePicker, fmtDMY } from '../../src/ui/DatePicker';
 import { today, useRepo } from '../../src/lib/useRepo';
 import { sharePdf } from '../../src/lib/share';
 import { reminderText, statementHtml, waLink } from '../../src/lib/slip';
-import { publicSettings } from '../../src/lib/shop';
 import { useSettings } from '../../src/i18n';
 import { useTheme } from '../../src/ui/theme';
 
@@ -22,7 +21,7 @@ export default function Ledger() {
   const [from, to] = range();
   const load = useCallback(async () => { if (!repo) return; setAcc(await repo.getAccount(id)); setLed(await repo.ledger(id, from, to)); setSel(new Set()); }, [repo, id, from, to]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
-  const remind = async () => { const s = await publicSettings(); const co = await repo!.company(); const b = led.closing; Linking.openURL(waLink(acc.phone, reminderText(acc.name, b, co?.name || 'Mandi Khata', s.upi_id, lang === 'hi'))); };
+  const remind = async () => { const co = await repo!.company(); const b = led.closing; Linking.openURL(waLink(acc.phone, reminderText(acc.name, b, co?.name || 'Mandi Khata', lang === 'hi'))); };
   const delSel = () => Alert.alert(`Delete ${sel.size} entries?`, 'They move to the Recycle Bin for 30 days.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: async () => { await repo!.softDeleteMany([...sel]); load(); } }]);
   const toggle = (k: string) => setSel((p) => { const n = new Set(p); n.has(k) ? n.delete(k) : n.add(k); return n; });
   const over = acc?.credit_limit_paise && led && led.closing > acc.credit_limit_paise;
@@ -36,7 +35,7 @@ export default function Ledger() {
         <FlatList data={led.rows} keyExtractor={(r: any, i) => r.id + i} contentContainerStyle={{ gap: 8, paddingVertical: 12 }} initialNumToRender={25} windowSize={7} ListEmptyComponent={<Empty text="No entries in this period." />}
           renderItem={({ item: r }: any) => (
             <Pressable onLongPress={() => toggle(r.id)} onPress={() => (sel.size ? toggle(r.id) : router.push({ pathname: '/txn/[id]', params: { id: r.id } } as any))}>
-              <Card style={{ flexDirection: 'row', justifyContent: 'space-between', borderColor: sel.has(r.id) ? c.primary : 'transparent', borderWidth: 2, padding: 12 }}>
+              <Card style={{ flexDirection: 'row', justifyContent: 'space-between', borderColor: sel.has(r.id) ? c.primary : 'transparent', borderWidth: 1, padding: 12 }}>
                 <View style={{ flex: 1 }}><T bold>{r.voucher_no}</T><T size="xs" muted>{fmtDMY(r.date)} · {r.type}{r.narration ? ' · ' + r.narration : ''}</T></View>
                 <View style={{ alignItems: 'flex-end' }}><T color={r.dr ? '#16A34A' : '#DC2626'}>{r.dr ? `Dr ${formatINR(r.dr)}` : `Cr ${formatINR(r.cr)}`}</T><T size="xs" muted>Bal {formatINR(Math.abs(r.balance))} {r.balance >= 0 ? 'Dr' : 'Cr'}</T></View></Card></Pressable>)} />
         <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Button label="PDF statement" onPress={async () => sharePdf(statementHtml((await repo!.company())?.name ?? 'Mandi Khata', acc.name, from!, to!, led), 'statement-' + acc.name)} /></View>{led.closing > 0 && <View style={{ flex: 1 }}><Button kind="ghost" label="WhatsApp reminder" onPress={remind} /></View>}</View>

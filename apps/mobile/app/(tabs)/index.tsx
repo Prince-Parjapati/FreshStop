@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { Linking, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -13,20 +14,23 @@ import { publicSettings } from '../../src/lib/shop';
 import { reminderText, waLink } from '../../src/lib/slip';
 import { useSettings, useT } from '../../src/i18n';
 import { useTheme } from '../../src/ui/theme';
-import { Banner, Card, IconBadge, Row, Section, T } from '../../src/ui/kit';
+import { Banner, Card, IconBadge, Row, Section, T, useTopInset } from '../../src/ui/kit';
 
 type I = keyof typeof Ionicons.glyphMap;
 export default function Home() {
-  const router = useRouter(); const repo = useRepo(); const gate = useApp((s) => s.gate); const t = useT(); const { hide, lang } = useSettings(); const { c } = useTheme(); const ins = useSafeAreaInsets();
-  const [ann, setAnn] = useState<any[]>([]); const [maint, setMaint] = useState(false); const [shop, setShop] = useState(''); const [upi, setUpi] = useState('');
+  const router = useRouter(); const repo = useRepo(); const gate = useApp((s) => s.gate); const t = useT(); const { hide, lang } = useSettings(); const { c, dark } = useTheme(); const ins = useSafeAreaInsets(); const topInset = useTopInset();
+  const [ann, setAnn] = useState<any[]>([]); const [maint, setMaint] = useState(false); const [shop, setShop] = useState('');
   const [d, setD] = useState<any>(null); const [rows, setRows] = useState<any[]>([]); const [ref, setRef] = useState(false);
   const load = useCallback(async () => { if (!repo) return; setRef(true);
     try {
       const [cn, co, st, an] = await Promise.all([repo.counts(), repo.company(), publicSettings(), supabase.from('announcements').select('*').order('created_at', { ascending: false }).limit(3)]);
-      setShop(co?.name ?? ''); setUpi(st.upi_id ?? ''); setAnn(an.data ?? []); setMaint(st.maintenance === true || st.maintenance === 'true');
+      setShop(co?.name ?? ''); setAnn(an.data ?? []); setMaint(st.maintenance === true || st.maintenance === 'true');
       supabase.rpc('heartbeat', { p_version: Application.nativeApplicationVersion ?? '1', p_vouchers: cn.vouchers, p_parties: cn.parties, p_items: cn.items }).then(() => {}, () => {});
     } catch {} setD(await repo.dashboard(today())); setRows(await repo.outstanding(today())); setRef(false); }, [repo]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
+  // the hero is dark green in both themes, so the clock/battery must be light while Home is focused
+  const [focused, setFocused] = useState(true);
+  useFocusEffect(useCallback(() => { setFocused(true); return () => setFocused(false); }, []));
   const money = (v: number, dec = false) => (hide ? '₹ ••••' : formatINR(v, { decimals: dec }));
   const go = (to: string, params?: object) => () => router.push((params ? { pathname: to, params } : to) as any);
   const tile = (icon: I, tint: string, label: string, to: string, params?: object) => (
@@ -35,24 +39,31 @@ export default function Home() {
     </Pressable>);
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
+      {focused && <StatusBar style="light" />}
       <ScrollView refreshControl={<RefreshControl refreshing={ref} onRefresh={load} />} contentContainerStyle={{ paddingBottom: 110 }} showsVerticalScrollIndicator={false}>
         {/* Hero */}
-        <View style={{ backgroundColor: c.hero, paddingTop: ins.top + 20, paddingHorizontal: 20, paddingBottom: 64, borderBottomLeftRadius: 32, borderBottomRightRadius: 32, overflow: 'hidden' }}>
+        <View style={{ backgroundColor: c.hero, paddingTop: topInset + 20, paddingHorizontal: 20, paddingBottom: 64, borderBottomLeftRadius: 20, borderBottomRightRadius: 20, overflow: 'hidden' }}>
           <View style={{ position: 'absolute', right: -40, top: -30, width: 180, height: 180, borderRadius: 90, backgroundColor: '#FFFFFF10' }} />
           <View style={{ position: 'absolute', left: -50, bottom: -60, width: 160, height: 160, borderRadius: 80, backgroundColor: '#FFFFFF0C' }} />
           <Text style={{ color: '#FFFFFFB3', fontSize: 13, fontWeight: '600' }}>{t('today')}</Text>
-          <Text style={{ color: '#fff', fontSize: 22, fontWeight: '800', marginTop: 2 }}>{shop || 'Mandi Khata'}</Text>
+          <Text style={{ color: '#fff', fontSize: 22, fontWeight: '700', marginTop: 2 }}>{shop || 'Mandi Khata'}</Text>
           <Text style={{ color: '#FFFFFFB3', fontSize: 13, marginTop: 18 }}>{t('receivable')}</Text>
-          <Text accessibilityLabel={`${t('receivable')} ${d ? money(d.receivables) : ''}`} style={{ color: '#fff', fontSize: 38, fontWeight: '800', letterSpacing: -0.5 }}>{d ? money(d.receivables) : '—'}</Text>
+          <Text accessibilityLabel={`${t('receivable')} ${d ? money(d.receivables) : ''}`} style={{ color: '#fff', fontSize: 38, fontWeight: '700', letterSpacing: -0.8, fontVariant: ['tabular-nums'] }}>{d ? money(d.receivables) : '—'}</Text>
         </View>
         {/* Summary card overlapping hero */}
         <View style={{ paddingHorizontal: 16, marginTop: -44, gap: 16 }}>
           {maint && <Banner tone="error" text="Server maintenance in progress. App works offline." />}
           {ann.map((a) => <Banner key={a.id} text={`${a.title}: ${a.body}`} />)}
           {(() => { const tr = trialInfo(gate); return tr ? (
-            <Pressable accessibilityRole="button" accessibilityLabel="Buy lifetime licence" onPress={go('/pay')} style={{ backgroundColor: tr.daysLeft <= 1 ? c.danger : c.hero, borderRadius: 18, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Subscribe" onPress={go('/pay')} style={{ backgroundColor: tr.daysLeft <= 1 ? c.danger : c.hero, borderRadius: 12, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <IconBadge name="time" color="#fff" size={40} />
-              <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 15 }}>{tr.daysLeft <= 1 ? 'Free trial ends today' : `Free trial: ${tr.daysLeft} days left`}</Text><Text style={{ color: '#FFFFFFCC', fontSize: 12 }}>Pay once to keep using Mandi Khata after the trial.</Text></View>
+              <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 15 }}>{tr.daysLeft <= 1 ? 'Free trial ends today' : `Free trial: ${tr.daysLeft} days left`}</Text><Text style={{ color: '#FFFFFFCC', fontSize: 12 }}>Subscribe (yearly) to keep using Mandi Khata after the trial.</Text></View>
+              <Ionicons name="chevron-forward" size={20} color="#fff" />
+            </Pressable>) : null; })()}
+          {(() => { const ex = gate && gate.kind !== 'NO_LICENCE' && gate.claims.status === 'ACTIVE' && gate.claims.exp ? Math.ceil((gate.claims.exp * 1000 - Date.now()) / 86400000) : null; return ex !== null && ex <= 30 && ex >= 0 ? (
+            <Pressable accessibilityRole="button" accessibilityLabel="Renew subscription" onPress={go('/pay')} style={{ backgroundColor: ex <= 7 ? c.danger : c.hero, borderRadius: 12, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <IconBadge name="time" color="#fff" size={40} />
+              <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 15 }}>{ex === 0 ? 'Subscription ends today' : `Subscription ends in ${ex} day${ex === 1 ? '' : 's'}`}</Text><Text style={{ color: '#FFFFFFCC', fontSize: 12 }}>Tap to renew for another year.</Text></View>
               <Ionicons name="chevron-forward" size={20} color="#fff" />
             </Pressable>) : null; })()}
           {gate?.kind === 'WARN' && <Banner text={`Connect to internet within ${(gate as any).daysLeft} days to keep the app active.`} />}
@@ -60,7 +71,7 @@ export default function Home() {
             {[[t('payable'), d?.payables, c.danger, '/outstanding'], [t('cashbank'), d?.cashBalance, c.text, undefined], [t('sales'), d?.todaySales, c.primary, '/list/sales']].map(([l, v, col, to], i) => (
               <Pressable key={i} disabled={!to} onPress={go(to as string)} style={{ flex: 1, alignItems: 'center', borderLeftWidth: i ? 1 : 0, borderLeftColor: c.border }}>
                 <Text style={{ color: c.muted, fontSize: 12, fontWeight: '600' }}>{l as string}</Text>
-                <Text style={{ color: col as string, fontSize: 18, fontWeight: '800', marginTop: 4 }}>{d ? money(v as number) : '—'}</Text>
+                <Text style={{ color: col as string, fontSize: 18, fontWeight: '700', marginTop: 4 }}>{d ? money(v as number) : '—'}</Text>
               </Pressable>))}
           </Card>
           <Card style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 14 }}>
@@ -83,7 +94,7 @@ export default function Home() {
           {rows.slice(0, 5).map((r) => (
             <Row key={r.partyId} icon="person" tint={c.danger} title={r.name} sub={r.b90p > 0 ? `${formatINR(r.b90p, { decimals: false })} older than 90 days` : r.oldest ? `Since ${r.oldest.slice(8, 10)}/${r.oldest.slice(5, 7)}` : 'Opening balance'}
               onPress={go(`/ledger/${r.partyId}`)} right={<View style={{ alignItems: 'flex-end', gap: 4 }}><T bold>{money(r.total)}</T>
-                <Pressable accessibilityLabel={`WhatsApp reminder to ${r.name}`} hitSlop={10} onPress={() => Linking.openURL(waLink(r.phone, reminderText(r.name, r.total, shop || 'Mandi Khata', upi, lang === 'hi')))}><Ionicons name="logo-whatsapp" size={22} color="#25D366" /></Pressable></View>} />))}
+                <Pressable accessibilityLabel={`WhatsApp reminder to ${r.name}`} hitSlop={10} onPress={() => Linking.openURL(waLink(r.phone, reminderText(r.name, r.total, shop || 'Mandi Khata', lang === 'hi')))}><Ionicons name="logo-whatsapp" size={22} color="#25D366" /></Pressable></View>} />))}
         </View>
       </ScrollView>
     </View>

@@ -35,8 +35,9 @@ function Root() {
     if (!gate) return;
     const ok = gate.kind === 'OK' || gate.kind === 'WARN';
     const trial = !!trialInfo(gate);
-    const trialOver = gate.kind === 'EXPIRED' && gate.claims.status === 'TRIAL';
-    if (ok) { if (top === 'auth' || top === 'locked' || (top === 'pay' && !trial)) router.replace('/(tabs)'); }
+    const trialOver = gate.kind === 'EXPIRED';   // trial ended OR yearly subscription lapsed: both go to the pay/renew screen
+    const renewSoon = ok && gate.claims.exp != null && gate.claims.exp * 1000 - Date.now() < 30 * 86400000;
+    if (ok) { if (top === 'auth' || top === 'locked' || (top === 'pay' && !trial && !renewSoon)) router.replace('/(tabs)'); }
     else if (gate.kind === 'NO_LICENCE' || trialOver) { if (top !== 'pay') router.replace('/pay'); }
     else if (top !== 'locked') router.replace('/locked');
   }, [ready, authed, gate, seg]);
@@ -45,7 +46,7 @@ function Root() {
   return (
     <QueryClientProvider client={qc}>
       <StatusBar style="auto" />
-      <AppLock><Stack screenOptions={{ headerShown: false, headerShadowVisible: false, headerTintColor: c.text, headerStyle: { backgroundColor: c.bg }, headerTitleStyle: { fontWeight: '800', fontSize: 18 }, contentStyle: { backgroundColor: c.bg } }} /></AppLock>
+      <AppLock><Stack screenOptions={{ headerShown: false, headerShadowVisible: false, headerTintColor: c.text, headerStyle: { backgroundColor: c.bg }, headerTitleStyle: { fontWeight: '700', fontSize: 18 }, contentStyle: { backgroundColor: c.bg } }} /></AppLock>
     </QueryClientProvider>
   );
 }

@@ -1,5 +1,5 @@
-import React from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View, ViewStyle, TextInputProps, StyleProp } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Keyboard, Platform, Pressable, StatusBar, ScrollView, ScrollViewProps, Text, TextInput, View, ViewStyle, TextInputProps, StyleProp } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatINR } from '@mandimart/shared';
@@ -7,11 +7,41 @@ import { useTheme } from './theme';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
-/** Page container. `top` adds the status-bar/notch inset for screens without a native header. */
+/** Height of the on-screen keyboard that overlaps the bottom of the referenced view (0 when hidden). Works with or without Android edge-to-edge. */
+export function useKeyboardInset(ref: React.RefObject<View | null>): number {
+  const [inset, setInset] = useState(0);
+  useEffect(() => {
+    const ios = Platform.OS === 'ios'; const timers: ReturnType<typeof setTimeout>[] = [];
+    const show = Keyboard.addListener(ios ? 'keyboardWillChangeFrame' : 'keyboardDidShow', (e) => {
+      const top = e.endCoordinates.screenY;
+      if (e.endCoordinates.height <= 0 || top >= 9000) { setInset(0); return; }
+      // Re-measure as the window may resize/pan after the keyboard appears (Android adjustResize); only the overlap that remains is padded.
+      timers.forEach(clearTimeout); timers.length = 0;
+      for (const ms of [0, 250, 600]) timers.push(setTimeout(() => ref.current?.measureInWindow((_x, y, _w, h) => setInset(Math.max(0, Math.round(y + h - top)))), ms));
+    });
+    const hide = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => { timers.forEach(clearTimeout); setInset(0); });
+    return () => { timers.forEach(clearTimeout); show.remove(); hide.remove(); };
+  }, []);
+  return inset;
+}
+/** Safe top inset; falls back to the Android status-bar height when the OS reports 0 (edge-to-edge). */
+export const useTopInset = () => { const ins = useSafeAreaInsets(); return Math.max(ins.top, Platform.OS === 'android' ? StatusBar.currentHeight ?? 0 : 0); };
+/** Page container. `top` adds the status-bar/notch inset for screens without a native header. Lifts content above the keyboard. */
 export const Screen = ({ children, style, top }: { children: React.ReactNode; style?: ViewStyle; top?: boolean }) => {
-  const { c } = useTheme(); const ins = useSafeAreaInsets();
+  const { c } = useTheme(); const insTop = useTopInset();
+  const ref = useRef<View>(null); const kb = useKeyboardInset(ref);
   const { paddingTop: _ignored, ...rest } = (style ?? {}) as ViewStyle;
-  return <View style={[{ flex: 1, backgroundColor: c.bg, paddingHorizontal: 16, paddingTop: top ? ins.top + 12 : 12 }, rest]}>{children}</View>;
+  return <View ref={ref} collapsable={false} style={[{ flex: 1, backgroundColor: c.bg, paddingHorizontal: 16, paddingTop: top ? insTop + 12 : 12 }, rest, kb ? { paddingBottom: kb } : null]}>{children}</View>;
+};
+const ScrollCtx = React.createContext<{ ref: React.RefObject<ScrollView | null>; y: React.MutableRefObject<number> } | null>(null);
+/** ScrollView that keeps the focused field visible above the keyboard (use instead of ScrollView on screens with inputs). */
+export const KScroll = ({ onScroll, children, ...p }: ScrollViewProps) => {
+  const ref = useRef<ScrollView>(null); const y = useRef(0);
+  return (
+    <ScrollCtx.Provider value={{ ref, y }}>
+      <ScrollView ref={ref} keyboardShouldPersistTaps="handled" scrollEventThrottle={16} {...p} onScroll={(e) => { y.current = e.nativeEvent.contentOffset.y; onScroll?.(e); }}>{children}</ScrollView>
+    </ScrollCtx.Provider>
+  );
 };
 /** Soft elevated surface (no hard border). */
 export const Card = ({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) => {
@@ -20,7 +50,7 @@ export const Card = ({ children, style }: { children: React.ReactNode; style?: S
 };
 export const T = ({ children, size = 'md', bold, muted, color, center, numberOfLines }: { children: React.ReactNode; size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'xxl'; bold?: boolean; muted?: boolean; color?: string; center?: boolean; numberOfLines?: number }) => {
   const { c, fontSize } = useTheme();
-  return <Text numberOfLines={numberOfLines} style={{ fontSize: fontSize[size], color: color ?? (muted ? c.muted : c.text), fontWeight: bold ? '700' : '400', textAlign: center ? 'center' : undefined }}>{children}</Text>;
+  return <Text numberOfLines={numberOfLines} style={{ fontSize: fontSize[size], color: color ?? (muted ? c.muted : c.text), fontWeight: bold ? '600' : '400', letterSpacing: size === 'xxl' || size === 'xl' ? -0.3 : 0, fontVariant: ['tabular-nums'], textAlign: center ? 'center' : undefined }}>{children}</Text>;
 };
 export const Button = ({ label, onPress, kind = 'primary', loading, disabled, icon }: { label: string; onPress: () => void; kind?: 'primary' | 'ghost' | 'danger'; loading?: boolean; disabled?: boolean; icon?: IconName }) => {
   const { c, radius } = useTheme();
@@ -28,18 +58,29 @@ export const Button = ({ label, onPress, kind = 'primary', loading, disabled, ic
   const fg = kind === 'primary' ? '#fff' : kind === 'danger' ? c.danger : c.primary;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled }} disabled={disabled || loading} onPress={onPress} android_ripple={{ color: '#0002' }}
-      style={({ pressed }) => ({ minHeight: 50, borderRadius: radius.md, backgroundColor: bg, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.5 : pressed ? 0.85 : 1, paddingHorizontal: 16, paddingVertical: 8 })}>
-      {loading ? <ActivityIndicator color={fg} /> : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>{!!icon && <Ionicons name={icon} size={20} color={fg} accessible={false} />}<Text style={{ color: fg, fontWeight: '700', fontSize: 15, textAlign: 'center' }}>{label}</Text></View>}
+      style={({ pressed }) => ({ minHeight: 48, borderRadius: radius.md, backgroundColor: bg, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.45 : pressed ? 0.88 : 1, paddingHorizontal: 16, paddingVertical: 8 })}>
+      {loading ? <ActivityIndicator color={fg} /> : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>{!!icon && <Ionicons name={icon} size={20} color={fg} accessible={false} />}<Text style={{ color: fg, fontWeight: '600', fontSize: 15, letterSpacing: 0.1, textAlign: 'center' }}>{label}</Text></View>}
     </Pressable>
   );
 };
-export const Field = ({ label, error, ...p }: TextInputProps & { label: string; error?: string }) => {
-  const { c, radius } = useTheme();
+export const Field = ({ label, error, onFocus, ...p }: TextInputProps & { label: string; error?: string }) => {
+  const { c, radius } = useTheme(); const sc = React.useContext(ScrollCtx); const input = useRef<TextInput>(null);
+  const reveal = () => {
+    if (!sc) return;
+    for (const ms of [300, 700]) setTimeout(() => {
+      const sv: any = sc.ref.current; const host = sv?.getNativeScrollRef?.() ?? sv;
+      if (!host?.measureInWindow || !input.current) return;
+      input.current.measureInWindow((_ix, iy, _iw, ih) => host.measureInWindow((_sx: number, sy: number, _sw: number, sh: number) => {
+        const over = iy + ih + 24 - (sy + sh); const under = sy + 8 - iy;
+        if (over > 0) sv.scrollTo({ y: sc.y.current + over, animated: true }); else if (under > 0) sv.scrollTo({ y: Math.max(0, sc.y.current - under), animated: true });
+      }));
+    }, ms);
+  };
   return (
     <View style={{ gap: 6 }}>
-      {!!label.trim() && <Text style={{ color: c.muted, fontSize: 13, fontWeight: '600' }}>{label}</Text>}
-      <TextInput accessibilityLabel={label.trim() || undefined} placeholderTextColor={c.muted} {...p}
-        style={{ minHeight: 50, borderRadius: radius.md, borderWidth: 1.5, borderColor: error ? c.danger : c.border, backgroundColor: c.surface, color: c.text, paddingHorizontal: 14, fontSize: 16 }} />
+      {!!label.trim() && <Text style={{ color: c.muted, fontSize: 12, fontWeight: '600', letterSpacing: 0.3, textTransform: 'uppercase' }}>{label}</Text>}
+      <TextInput ref={input} accessibilityLabel={label.trim() || undefined} placeholderTextColor={c.muted} {...p} onFocus={(e) => { reveal(); onFocus?.(e); }}
+        style={{ minHeight: 50, borderRadius: radius.md, borderWidth: 1, borderColor: error ? c.danger : c.border, backgroundColor: c.surface, color: c.text, paddingHorizontal: 14, fontSize: 16 }} />
       {!!error && <Text accessibilityRole="alert" style={{ color: c.danger, fontSize: 12 }}>{error}</Text>}
     </View>
   );
@@ -55,12 +96,12 @@ export const Banner = ({ text, tone = 'warn' }: { text: string; tone?: 'warn' | 
 };
 /** Round tinted icon container used in tiles and list rows. */
 export const IconBadge = ({ name, color, size = 44 }: { name: IconName; color: string; size?: number }) => (
-  <View style={{ width: size, height: size, borderRadius: size / 2.6, backgroundColor: color + '1F', alignItems: 'center', justifyContent: 'center' }}><Ionicons name={name} size={size * 0.5} color={color} accessible={false} /></View>
+  <View style={{ width: size, height: size, borderRadius: size / 3, backgroundColor: color + '14', alignItems: 'center', justifyContent: 'center' }}><Ionicons name={name} size={size * 0.5} color={color} accessible={false} /></View>
 );
 /** Pill filter chip. */
 export const Chip = ({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) => {
   const { c } = useTheme();
-  return <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress} style={{ paddingHorizontal: 16, minHeight: 40, justifyContent: 'center', borderRadius: 999, backgroundColor: on ? c.primary : c.surface, borderWidth: 1.5, borderColor: on ? c.primary : c.border }}><Text style={{ color: on ? '#fff' : c.text, fontWeight: '600' }}>{label}</Text></Pressable>;
+  return <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress} style={{ paddingHorizontal: 16, minHeight: 40, justifyContent: 'center', borderRadius: 999, backgroundColor: on ? c.primary : c.surface, borderWidth: 1, borderColor: on ? c.primary : c.border }}><Text style={{ color: on ? '#fff' : c.text, fontWeight: '600' }}>{label}</Text></Pressable>;
 };
 /** Horizontally scrolling chip row. */
 export const ChipRow = ({ children }: { children: React.ReactNode }) => <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingVertical: 2 }}>{children}</ScrollView>;
@@ -71,15 +112,15 @@ export const Segmented = <K extends string>({ value, options, onChange }: { valu
 };
 export const Section = ({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) => {
   const { c } = useTheme();
-  return <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}><Text style={{ fontSize: 18, fontWeight: '800', color: c.text }}>{title}</Text>{!!action && <Pressable onPress={onAction} hitSlop={8}><Text style={{ color: c.primary, fontWeight: '700' }}>{action}</Text></Pressable>}</View>;
+  return <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}><Text style={{ fontSize: 13, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase', color: c.muted }}>{title}</Text>{!!action && <Pressable onPress={onAction} hitSlop={8}><Text style={{ color: c.primary, fontWeight: '700' }}>{action}</Text></Pressable>}</View>;
 };
 /** Standard tappable list row card: icon + title/subtitle + trailing content. */
 export const Row = ({ icon, tint, title, sub, right, onPress, onLongPress, selected }: { icon?: IconName; tint?: string; title: string; sub?: string; right?: React.ReactNode; onPress?: () => void; onLongPress?: () => void; selected?: boolean }) => {
   const { c, radius, shadow } = useTheme();
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} onLongPress={onLongPress} style={({ pressed }) => ({ backgroundColor: c.surface, borderRadius: radius.lg, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 2, borderColor: selected ? c.primary : 'transparent', opacity: pressed ? 0.9 : 1, ...shadow })}>
+    <Pressable accessibilityRole="button" onPress={onPress} onLongPress={onLongPress} style={({ pressed }) => ({ backgroundColor: c.surface, borderRadius: radius.lg, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.9 : 1, ...shadow, borderColor: selected ? c.primary : c.border })}>
       {!!icon && <IconBadge name={icon} color={tint ?? c.primary} />}
-      <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: c.text, fontWeight: '700', fontSize: 16 }}>{title}</Text>{!!sub && <Text numberOfLines={1} style={{ color: c.muted, fontSize: 13, marginTop: 2 }}>{sub}</Text>}</View>
+      <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: c.text, fontWeight: '600', fontSize: 15 }}>{title}</Text>{!!sub && <Text numberOfLines={1} style={{ color: c.muted, fontSize: 13, marginTop: 2 }}>{sub}</Text>}</View>
       {right}
     </Pressable>
   );
@@ -87,7 +128,7 @@ export const Row = ({ icon, tint, title, sub, right, onPress, onLongPress, selec
 export const SearchBar = ({ value, onChangeText, placeholder = 'Search' }: { value: string; onChangeText: (v: string) => void; placeholder?: string }) => {
   const { c, radius } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: c.surface, borderRadius: radius.md, paddingHorizontal: 12, borderWidth: 1.5, borderColor: c.border }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: c.surface, borderRadius: radius.md, paddingHorizontal: 12, borderWidth: 1, borderColor: c.border }}>
       <Ionicons name="search" size={20} color={c.muted} accessible={false} />
       <TextInput accessibilityLabel={placeholder} placeholder={placeholder} placeholderTextColor={c.muted} value={value} onChangeText={onChangeText} style={{ flex: 1, minHeight: 48, color: c.text, fontSize: 16, paddingHorizontal: 8 }} />
     </View>

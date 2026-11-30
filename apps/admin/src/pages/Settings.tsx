@@ -17,7 +17,7 @@ export default function Settings() {
   return (
     <div className="max-w-xl space-y-4"><h2 className="text-2xl font-bold">Settings</h2>
       <div className="card space-y-3">
-        <label className="block text-sm">Lifetime price (₹)<input className="input mt-1" type="number" min="0" value={price} onChange={(e) => setPrice(e.target.value)} /></label>
+        <label className="block text-sm">Yearly subscription price (₹ per year)<input className="input mt-1" type="number" min="0" value={price} onChange={(e) => setPrice(e.target.value)} /></label>
         {FIELDS.map(([k, label]) => <label key={k} className="block text-sm">{label}<input className="input mt-1" value={String(v[k] ?? '')} onChange={(e) => setV({ ...v, [k]: e.target.value })} /></label>)}
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!v.maintenance} onChange={(e) => setV({ ...v, maintenance: e.target.checked })} />Maintenance mode</label>
         <button className="btn-primary" onClick={save}>Save</button>{msg && <p role="status" className="text-sm">{msg}</p>}</div></div>

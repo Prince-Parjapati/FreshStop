@@ -36,7 +36,7 @@ Deno.serve(async (req) => {
   if (status === 'NONE') return json({ status: prof?.status ?? 'PENDING', trial_ended: !!trialEnds && !trialLive, trial_ends_at: trialEnds });
 
   const claims = {
-    uid: u.user.id, plan: status === 'TRIAL' ? 'Free trial' : (lic?.plans?.name ?? 'Lifetime'), iat: Math.floor(Date.now() / 1000),
+    uid: u.user.id, plan: status === 'TRIAL' ? 'Free trial' : (lic?.plans?.name ?? 'Yearly'), iat: Math.floor(Date.now() / 1000),
     exp: status === 'TRIAL' ? Math.floor(new Date(trialEnds!).getTime() / 1000) : lic?.expires_at ? Math.floor(new Date(lic.expires_at).getTime() / 1000) : null,
     dev: deviceHash, graceDays: Number(gs?.value ?? 14), status,
   };

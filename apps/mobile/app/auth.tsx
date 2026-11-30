@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { KScroll as ScrollView } from '../src/ui/kit';
+import { View } from 'react-native';
 import { registerSchema } from '@mandimart/shared';
 import { supabase } from '../src/lib/supabase';
 import { Banner, Button, Field, Screen, T } from '../src/ui/kit';

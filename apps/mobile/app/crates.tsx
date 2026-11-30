@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { KScroll as ScrollView } from '../src/ui/kit';
+import { Pressable, View } from 'react-native';
 import { Stack, useFocusEffect } from 'expo-router';
 import { today, useRepo } from '../src/lib/useRepo';
 import { Banner, Button, Card, Field, Screen, T } from '../src/ui/kit';

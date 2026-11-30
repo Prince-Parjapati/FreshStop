@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { KScroll as ScrollView } from '../../src/ui/kit';
+import { Pressable, Text, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { evaluateCommissionRate, evaluateMath, formatINR, grossPaise, purchaseNet, saleNet, type PurchaseMode } from '@mandimart/shared';
 import { today, useRepo } from '../../src/lib/useRepo';
@@ -129,13 +130,13 @@ export default function Entry() {
             {!!l.itemName && <T size="sm" muted>{l.itemName}</T>}
             <ChipRow>{UNITS.map((u) => <Chip key={u} label={u} on={l.unit === u} onPress={() => patchLine(i, { unit: u })} />)}</ChipRow>
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              <View style={{ flex: 1 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T size="sm" muted>Qty{hint(l.qty)}</T>{plus(i, 'qty')}</View><Field label=" " accessibilityLabel="Quantity" keyboardType="numbers-and-punctuation" value={l.qty} onChangeText={(v) => setLine(i, 'qty', clean(v))} placeholder="0" /></View>
-              <View style={{ flex: 1 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T size="sm" muted>Rate ₹{hint(l.rate)}</T>{plus(i, 'rate')}</View><Field label=" " accessibilityLabel="Rate" keyboardType="numbers-and-punctuation" value={l.rate} onChangeText={(v) => setLine(i, 'rate', clean(v))} placeholder="0" /></View>
+              <View style={{ flex: 1 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T size="sm" muted>Qty{hint(l.qty)}</T>{plus(i, 'qty')}</View><Field label=" " accessibilityLabel="Quantity" keyboardType="decimal-pad" value={l.qty} onChangeText={(v) => setLine(i, 'qty', clean(v))} placeholder="0" /></View>
+              <View style={{ flex: 1 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T size="sm" muted>Rate ₹{hint(l.rate)}</T>{plus(i, 'rate')}</View><Field label=" " accessibilityLabel="Rate" keyboardType="decimal-pad" value={l.rate} onChangeText={(v) => setLine(i, 'rate', clean(v))} placeholder="0" /></View>
             </View>
             <Field label="Total amount ₹ (edit to change rate)" keyboardType="decimal-pad" value={l.total} onChangeText={(v) => setLine(i, 'total', clean(v))} placeholder="0" />
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              <View style={{ flex: 1 }}><Field label="Commission %" keyboardType="numbers-and-punctuation" value={l.com} onChangeText={(v) => patchLine(i, { com: v.replace(/[^0-9.+]/g, '') })} placeholder="0" /></View>
-              <View style={{ flex: 1 }}><Field label="Delivery ₹" keyboardType="numbers-and-punctuation" value={l.del} onChangeText={(v) => patchLine(i, { del: clean(v) })} placeholder="0" /></View>
+              <View style={{ flex: 1 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T size="sm" muted>Commission %</T><Pressable accessibilityLabel="Add plus to commission" hitSlop={8} onPress={() => { if (l.com && !/\+$/.test(l.com)) patchLine(i, { com: l.com + '+' }); }}><Text style={{ color: c.primary, fontWeight: '700', fontSize: 18 }}>＋</Text></Pressable></View><Field label=" " keyboardType="decimal-pad" value={l.com} onChangeText={(v) => patchLine(i, { com: v.replace(/[^0-9.+]/g, '') })} placeholder="0" /></View>
+              <View style={{ flex: 1 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T size="sm" muted>Delivery ₹</T><Text accessible={false} importantForAccessibility="no" style={{ opacity: 0, fontSize: 18 }}>＋</Text></View><Field label=" " accessibilityLabel="Delivery" keyboardType="decimal-pad" value={l.del} onChangeText={(v) => patchLine(i, { del: clean(v) })} placeholder="0" /></View>
             </View>
             <T muted>Line total: {formatINR(calc[i]!.net)}</T>
             {lines.length > 1 && <Button kind="ghost" label="Remove line" onPress={() => setLines((ls) => ls.filter((_, j) => j !== i))} />}

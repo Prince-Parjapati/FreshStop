@@ -19,7 +19,7 @@ export default function Users() {
   const resetDev = async (id: string) => { await supabase.from('devices').update({ is_active: false }).eq('user_id', id); alert('Devices reset'); };
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2"><div className="mr-auto"><h2 className="text-2xl font-extrabold">Users</h2><p className="text-sm text-slate-500">Click a name for the full customer profile</p></div>
+      <div className="flex flex-wrap items-center gap-2"><div className="mr-auto"><h2 className="text-2xl font-bold">Users</h2><p className="text-sm text-slate-500">Click a name for the full customer profile</p></div>
         <input className="input max-w-xs" placeholder="Search name/shop/phone/code" value={q} onChange={(e) => setQ(e.target.value)} />
         <select className="input w-36" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">All</option><option value="TRIAL">In free trial</option><option value="TRIAL_ENDED">Trial ended</option>{['ACTIVE', 'PENDING', 'BLOCKED', 'EXPIRED', 'REJECTED'].map((s) => <option key={s}>{s}</option>)}</select>
         <button className="btn-ghost" onClick={() => csv(data.map(({ usage_stats, ...r }) => r), 'users')}>CSV</button></div>

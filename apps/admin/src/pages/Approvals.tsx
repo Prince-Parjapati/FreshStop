@@ -7,10 +7,10 @@ import { useLive } from '../lib/live';
 
 export default function Approvals() {
   const qc = useQueryClient(); useLive(['payment_requests'], ['approvals', 'dash']);
-  const { data = [], isLoading } = useQuery({
+  const { data = [], isLoading, error: loadErr } = useQuery({
     queryKey: ['approvals'], refetchInterval: 5000, refetchIntervalInBackground: true, refetchOnWindowFocus: true, staleTime: 0,
     queryFn: async () => {
-      const { data, error } = await supabase.from('payment_requests').select('*, profiles(full_name,shop_name,phone,city,user_code), plans(price_paise)').in('status', ['SUBMITTED', 'INFO_NEEDED']).order('created_at');
+      const { data, error } = await supabase.from('payment_requests').select('*, profiles!payment_requests_user_id_fkey(full_name,shop_name,phone,city,user_code), plans(price_paise)').in('status', ['SUBMITTED', 'INFO_NEEDED']).order('created_at');
       if (error) throw error; return data as any[];
     },
   });
@@ -21,6 +21,7 @@ export default function Approvals() {
   const proof = async (path: string) => { const { data } = await supabase.storage.from('proofs').createSignedUrl(path, 60); if (data) window.open(data.signedUrl, '_blank'); };
   const dupUtr = new Set(data.map((r) => r.utr.toUpperCase()).filter((u, i, a) => a.indexOf(u) !== i));
   if (isLoading) return <p>Loading…</p>;
+  if (loadErr) return <p role="alert" className="card text-red-600">Could not load approvals: {(loadErr as Error).message}</p>;
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-2xl font-bold">Approval queue ({data.length})</h2>
@@ -29,7 +30,7 @@ export default function Approvals() {
       {!data.length && <p className="card text-center text-slate-500">No pending payments — you're all caught up.</p>}
       {data.map((r) => {
         const mismatch = r.plans?.price_paise && r.plans.price_paise !== r.amount_paise;
-        const wa = `https://wa.me/91${r.profiles?.phone}?text=${encodeURIComponent('Your Mandi Khata payment is approved. Please open the app.')}`;
+        const wa = `https://wa.me/91${String(r.profiles?.phone ?? '').replace(/\D/g, '').slice(-10)}?text=${encodeURIComponent('Your Mandi Khata yearly subscription is active. Please open the app.')}`;
         return (
           <div key={r.id} className="card flex flex-wrap items-start gap-4">
             <Initials name={r.profiles?.shop_name} /><input type="checkbox" className="mt-3 h-5 w-5 accent-[#0F8A4F]" aria-label="Select" checked={sel.has(r.id)} onChange={(e) => { const n = new Set(sel); e.target.checked ? n.add(r.id) : n.delete(r.id); setSel(n); }} />
@@ -43,7 +44,7 @@ export default function Approvals() {
             <div className="flex flex-wrap gap-2">
               {r.proof_path && <button className="btn-ghost" onClick={() => proof(r.proof_path)}>Proof</button>}
               <a className="btn-ghost" href={wa} target="_blank" rel="noreferrer">WhatsApp</a>
-              <button className="btn-primary" onClick={() => approve.mutate([r.id])}>Approve</button>
+              <button className="btn-primary" onClick={() => approve.mutate([r.id])} disabled={approve.isPending}>Approve</button>
               <button className="btn-danger" onClick={() => { const reason = prompt('Reject reason?'); if (reason) reject.mutate({ id: r.id, reason }); }}>Reject</button>
             </div>
           </div>

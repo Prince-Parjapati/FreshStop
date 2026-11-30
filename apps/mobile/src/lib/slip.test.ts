@@ -6,7 +6,12 @@ describe('slip', () => {
       txn: { type: 'SALE', voucher_no: 'S-2627-0001', date: '2026-04-10', total_paise: 21000, mode: null } });
     expect(h).toContain('&lt;b&gt;X&lt;/b&gt;'); expect(h).toContain('A&amp;B'); expect(h).toContain('₹710.00 DR');
   });
-  it('wa link adds country code', () => { expect(waLink('9876543210', 'hi')).toBe('https://wa.me/919876543210?text=hi'); expect(reminderText('R', 100000, 'S', undefined, false)).toContain('₹1,000'); });
+  it('never prints a UPI id on slips or reminders', () => {
+    const d: any = { shop: { name: 'S', upi: 'me@upi' }, party: 'P', prevBalance: 0, items: [], txn: { type: 'SALE', voucher_no: 'V', date: '2026-04-10', total_paise: 100 } };
+    expect(slipHtml(d)).not.toMatch(/upi/i); expect(whatsappMessage(d)).not.toMatch(/upi/i);
+    expect(reminderText('R', 100, 'S', true)).not.toMatch(/upi/i); expect(reminderText('R', 100, 'S', false)).not.toMatch(/upi/i);
+  });
+  it('wa link adds country code', () => { expect(waLink('9876543210', 'hi')).toBe('https://wa.me/919876543210?text=hi'); expect(reminderText('R', 100000, 'S', false)).toContain('₹1,000'); });
   const base = { shop: { name: 'Shop', nameHi: 'दुकान', phone: '999' }, party: 'Ram', partyHi: 'राम', prevBalance: 50000, items: [{ item_name: 'Aloo', qty: 10, unit: 'KG', rate_paise: 2000, gross_paise: 20000, commission_paise: 1000, delivery_paise: 0 }], txn: { type: 'SALE', voucher_no: 'SL-2026-00001', date: '2026-04-10', total_paise: 21000 } };
   it('renders Hindi invoice', () => { const h = slipHtml({ ...base, lang: 'hi' }); expect(h).toContain('बिक्री रसीद'); expect(h).toContain('दुकान'); expect(h).toContain('जमा लेना'); });
   it('whatsapp message has totals and balances', () => { const m = whatsappMessage(base); expect(m).toContain('SL-2026-00001'); expect(m).toContain('₹710.00 DR'); expect(whatsappMessage({ ...base, lang: 'hi' })).toContain('पिछला बकाया'); });

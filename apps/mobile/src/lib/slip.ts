@@ -1,10 +1,10 @@
 import { amountInWords, formatINR } from '@mandimart/shared';
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 export type Lang = 'en' | 'hi';
-export interface SlipData { shop: { name: string; nameHi?: string; address?: string; phone?: string; upi?: string; gstin?: string }; txn: any; items: any[]; party: string; partyHi?: string | null; prevBalance: number | null; lang?: Lang; }
+export interface SlipData { shop: { name: string; nameHi?: string; address?: string; phone?: string; gstin?: string }; txn: any; items: any[]; party: string; partyHi?: string | null; prevBalance: number | null; lang?: Lang; }
 const L = {
-  en: { SALE: 'SALE RECEIPT / PARCHI', PURCHASE: 'PURCHASE / PATTI', RECEIPT: 'DEPOSIT SLIP', PAYMENT: 'PAYMENT VOUCHER', no: 'Bill No.', date: 'Date', party: 'Party', sno: 'S.No.', item: 'Item / Maal', qty: 'Qty', rate: 'Rate (₹)', amt: 'Amount (₹)', gross: 'Gross', com: 'Commission', del: 'Delivery', cur: 'Current Bill', net: 'Net payable', prev: 'Previous Balance', total: 'Total Balance', remain: 'Remaining Balance', dr: 'DR', cr: 'CR', thanks: 'Thank you! Visit Again 🙏', sign: 'Signature', amount: 'Amount', mode: 'Mode', upi: 'Pay via UPI', narr: 'Narration' },
-  hi: { SALE: 'बिक्री रसीद / परची', PURCHASE: 'खरीद / पट्टी', RECEIPT: 'जमा रसीद', PAYMENT: 'भुगतान वाउचर', no: 'बिल नं.', date: 'दिनांक', party: 'पार्टी', sno: 'क्र.सं.', item: 'माल / वस्तु', qty: 'मात्रा', rate: 'भाव (₹)', amt: 'रकम (₹)', gross: 'कुल माल', com: 'कमीशन/आढ़त', del: 'मज़दूरी/भाड़ा', cur: 'इस बिल की रकम', net: 'देय रकम', prev: 'पिछला बकाया', total: 'कुल बकाया', remain: 'शेष बकाया', dr: 'जमा लेना', cr: 'जमा देना', thanks: 'धन्यवाद! पुनः पधारें 🙏', sign: 'हस्ताक्षर', amount: 'रकम', mode: 'तरीका', upi: 'UPI से भुगतान', narr: 'विवरण' },
+  en: { SALE: 'SALE RECEIPT / PARCHI', PURCHASE: 'PURCHASE / PATTI', RECEIPT: 'DEPOSIT SLIP', PAYMENT: 'PAYMENT VOUCHER', no: 'Bill No.', date: 'Date', party: 'Party', sno: 'S.No.', item: 'Item / Maal', qty: 'Qty', rate: 'Rate (₹)', amt: 'Amount (₹)', gross: 'Gross', com: 'Commission', del: 'Delivery', cur: 'Current Bill', net: 'Net payable', prev: 'Previous Balance', total: 'Total Balance', remain: 'Remaining Balance', dr: 'DR', cr: 'CR', thanks: 'Thank you! Visit Again 🙏', sign: 'Signature', amount: 'Amount', mode: 'Mode', narr: 'Narration' },
+  hi: { SALE: 'बिक्री रसीद / परची', PURCHASE: 'खरीद / पट्टी', RECEIPT: 'जमा रसीद', PAYMENT: 'भुगतान वाउचर', no: 'बिल नं.', date: 'दिनांक', party: 'पार्टी', sno: 'क्र.सं.', item: 'माल / वस्तु', qty: 'मात्रा', rate: 'भाव (₹)', amt: 'रकम (₹)', gross: 'कुल माल', com: 'कमीशन/आढ़त', del: 'मज़दूरी/भाड़ा', cur: 'इस बिल की रकम', net: 'देय रकम', prev: 'पिछला बकाया', total: 'कुल बकाया', remain: 'शेष बकाया', dr: 'जमा लेना', cr: 'जमा देना', thanks: 'धन्यवाद! पुनः पधारें 🙏', sign: 'हस्ताक्षर', amount: 'रकम', mode: 'तरीका', narr: 'विवरण' },
 };
 const bal = (p: number, l: Lang) => (p === 0 ? '₹0' : `${formatINR(Math.abs(p))} ${p > 0 ? L[l].dr : L[l].cr}`);
 const closingOf = (t: any, prev: number) => (t.type === 'RECEIPT' ? prev - t.total_paise : t.type === 'PAYMENT' ? prev + t.total_paise : prev + (t.type === 'PURCHASE' ? -1 : 1) * t.total_paise);
@@ -27,7 +27,6 @@ ${isBill ? `<table><tr><th>${l.sno}</th><th>${l.item}</th><th>${l.qty}</th><th>$
 ${t.narration ? `<div style="margin-top:6px">${l.narr}: ${esc(t.narration)}</div>` : ''}
 <div class="box"><div>${l.prev}: ${bal(prev, lang)}</div><div class="b">${t.type === 'RECEIPT' || t.type === 'PAYMENT' ? l.remain : l.total}: ${bal(closing, lang)}</div></div>
 <div style="margin-top:8px;font-size:12px">${esc(amountInWords(t.total_paise))}</div>
-${d.shop.upi ? `<div style="margin-top:8px;font-size:12px">${l.upi}: ${esc(d.shop.upi)}</div>` : ''}
 <div style="margin-top:28px;display:flex;justify-content:space-between;font-size:12px"><span>${l.thanks}</span><span>${l.sign}</span></div></body></html>`;
 }
 /** WhatsApp-formatted slip text (same layout as the original MandiMart message). */
@@ -48,7 +47,7 @@ export function statementHtml(shop: string, party: string, from: string, to: str
   const r = ledger.rows.map((x) => `<tr><td>${esc(x.date)}</td><td>${esc(x.voucher_no)}</td><td class="r">${x.dr ? formatINR(x.dr) : ''}</td><td class="r">${x.cr ? formatINR(x.cr) : ''}</td><td class="r">${formatINR(Math.abs(x.balance))} ${x.balance >= 0 ? 'Dr' : 'Cr'}</td></tr>`).join('');
   return `<html><head><meta charset="utf-8"><style>body{font-family:sans-serif;font-size:13px;padding:16px}table{width:100%;border-collapse:collapse}td,th{padding:5px;border-bottom:1px solid #ddd;text-align:left}.r{text-align:right}</style></head><body><h2>${esc(shop)}</h2><div>Statement: <b>${esc(party)}</b> · ${esc(from)} to ${esc(to)}</div><p>Opening: ${formatINR(Math.abs(ledger.opening))} ${ledger.opening >= 0 ? 'Dr' : 'Cr'}</p><table><tr><th>Date</th><th>Vch</th><th class="r">Debit</th><th class="r">Credit</th><th class="r">Balance</th></tr>${r}</table><p><b>Closing: ${formatINR(Math.abs(ledger.closing))} ${ledger.closing >= 0 ? 'Dr' : 'Cr'}</b></p></body></html>`;
 }
-export const reminderText = (name: string, balance: number, shop: string, upi?: string, hi = true) =>
-  hi ? `नमस्ते ${name} जी, ${shop} की ओर से: आपका बकाया ${formatINR(balance, { decimals: false })} है। कृपया जल्द भुगतान करें।${upi ? ` UPI: ${upi}` : ''} धन्यवाद 🙏`
-     : `Hello ${name}, your outstanding balance with ${shop} is ${formatINR(balance, { decimals: false })}. Please pay soon.${upi ? ` UPI: ${upi}` : ''} Thank you.`;
+export const reminderText = (name: string, balance: number, shop: string, hi = true) =>
+  hi ? `नमस्ते ${name} जी, ${shop} की ओर से: आपका बकाया ${formatINR(balance, { decimals: false })} है। कृपया जल्द भुगतान करें। धन्यवाद 🙏`
+     : `Hello ${name}, your outstanding balance with ${shop} is ${formatINR(balance, { decimals: false })}. Please pay soon. Thank you.`;
 export const waLink = (phone: string | null | undefined, text: string) => `https://wa.me/${phone ? (phone.length === 10 ? '91' + phone : phone) : ''}?text=${encodeURIComponent(text)}`;

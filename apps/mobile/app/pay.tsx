@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Linking, ScrollView, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { KScroll as ScrollView } from '../src/ui/kit';
+import { Linking, View } from 'react-native';
 import { formatINR, paymentSubmitSchema } from '@mandimart/shared';
 import { supabase } from '../src/lib/supabase';
 import { useRouter } from 'expo-router';
@@ -9,7 +10,13 @@ import { Banner, Button, Card, Field, Screen, T } from '../src/ui/kit';
 
 export default function Pay() {
   const setGate = useApp((s) => s.setGate); const gate = useApp((s) => s.gate); const router = useRouter(); const trial = trialInfo(gate);
-  const ended = !trial && (gate as any)?.kind !== 'OK' && (gate as any)?.kind !== 'WARN';
+  const live = (gate as any)?.kind === 'OK' || (gate as any)?.kind === 'WARN';
+  const lapsed = (gate as any)?.kind === 'EXPIRED' && (gate as any)?.claims?.status !== 'TRIAL';
+  const ended = !trial && !live;
+  const paid = live && (gate as any)?.claims?.status === 'ACTIVE';
+  const expMs: number | null = paid ? ((gate as any)?.claims?.exp ?? null) && (gate as any).claims.exp * 1000 : null;
+  const daysToExpiry = expMs ? Math.ceil((expMs - Date.now()) / 86400000) : null;
+  const lastSeen = useRef<string | undefined>(undefined);
   const [st, setSt] = useState<{ profile?: any; plan?: any; settings: Record<string, any>; last?: any }>({ settings: {} });
   const [code, setCode] = useState(''); const [quote, setQuote] = useState<{ amount: number; note?: string } | null>(null);
   const [utr, setUtr] = useState(''); const [payer, setPayer] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
@@ -23,7 +30,10 @@ export default function Pay() {
       supabase.from('payment_requests').select('*').eq('user_id', u.user!.id).order('created_at', { ascending: false }).limit(1).maybeSingle(),
     ]);
     setSt({ profile: p.data, plan: pl.data, settings: Object.fromEntries((s.data ?? []).map((r: any) => [r.key, r.value])), last: last.data });
-    if (p.data?.status === 'ACTIVE') setGate(await checkLicence());
+    // Re-check the licence when the admin approves (SUBMITTED -> APPROVED), or on first load if already approved.
+    const st = last.data?.status as string | undefined;
+    if (st === 'APPROVED' && lastSeen.current !== 'APPROVED') setGate(await checkLicence());
+    lastSeen.current = st;
   }, []);
   useEffect(() => { load(); const t = setInterval(load, 8000); return () => clearInterval(t); }, [load]);
 
@@ -48,11 +58,12 @@ export default function Pay() {
   };
   return (
     <Screen top><ScrollView contentContainerStyle={{ gap: 12, paddingTop: 40 }}>
-      <T size="xl" bold>{trial ? 'Keep Mandi Khata forever' : 'Activate Mandi Khata'}</T>
-      {trial && <Banner text={`Free trial: ${trial.daysLeft} day${trial.daysLeft === 1 ? '' : 's'} left. Pay once now and keep all your data and entries.`} />}
-      {ended && <Banner tone="error" text="Your free trial has ended. Pay once to unlock the app — your data on this phone is safe and will be there when you unlock." />}
+      <T size="xl" bold>{trial ? 'Subscribe to Mandi Khata' : lapsed || paid ? 'Renew your subscription' : 'Activate Mandi Khata'}</T>
+      {trial && <Banner text={`Free trial: ${trial.daysLeft} day${trial.daysLeft === 1 ? '' : 's'} left. Subscribe now (₹ per year) and keep all your data and entries.`} />}
+      {ended && <Banner tone="error" text={lapsed ? 'Your yearly subscription has expired. Renew to unlock the app — your data on this phone is safe and will be there when you unlock.' : 'Your free trial has ended. Subscribe to unlock the app — your data on this phone is safe and will be there when you unlock.'} />}
+      {paid && daysToExpiry !== null && <Banner text={`Your subscription ends in ${daysToExpiry} day${daysToExpiry === 1 ? '' : 's'}. Renewing now adds 12 months after your current end date — no days are lost.`} />}
       <Card>
-        <T muted>Lifetime licence</T><T size="xxl" bold>{formatINR(amount, { decimals: false })}</T>
+        <T muted>Yearly subscription · 12 months</T><T size="xxl" bold>{formatINR(amount, { decimals: false })} <T muted>/ year</T></T>
         <T muted>Your code: {profile?.user_code}</T>
       </Card>
       {last?.status === 'REJECTED' && <Banner tone="error" text={`Payment rejected: ${last.admin_note ?? ''}. Please resubmit.`} />}
@@ -71,7 +82,7 @@ export default function Pay() {
         </>
       )}
       {!!settings.whatsapp && <Button kind="ghost" label="Contact admin on WhatsApp" onPress={() => Linking.openURL(`https://wa.me/${settings.whatsapp}`)} />}
-      {trial && <Button kind="ghost" label="Continue free trial" onPress={() => router.replace('/(tabs)')} />}
+      {(trial || live) && <Button kind="ghost" label={trial ? 'Continue free trial' : 'Back to app'} onPress={() => router.replace('/(tabs)')} />}
       <View><Button kind="ghost" label="Logout" onPress={() => supabase.auth.signOut()} /></View>
     </ScrollView></Screen>
   );

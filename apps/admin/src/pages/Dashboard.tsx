@@ -8,8 +8,8 @@ import { PageHead } from '../lib/ui';
 import { useLive } from '../lib/live';
 
 const Stat = ({ icon: Icon, label, value, tone }: { icon: any; label: string; value: string | number; tone: string }) => (
-  <div className="card flex items-center gap-4"><span className={`grid h-12 w-12 place-items-center rounded-2xl ${tone}`}><Icon size={22} /></span>
-    <div><p className="text-xs font-semibold text-slate-500">{label}</p><p className="text-2xl font-extrabold tracking-tight">{value}</p></div></div>
+  <div className="card flex items-center gap-4"><span className={`grid h-12 w-12 place-items-center rounded-xl ${tone}`}><Icon size={22} /></span>
+    <div><p className="text-xs font-semibold text-slate-500">{label}</p><p className="text-2xl font-bold tracking-tight">{value}</p></div></div>
 );
 export default function Dashboard() {
   useLive(['payment_requests', 'profiles'], ['dash']);
@@ -21,9 +21,9 @@ export default function Dashboard() {
     <div className="space-y-6">
       <PageHead title="Dashboard" sub="Live overview of licences, revenue and signups" />
       {data.pending_payments > 0 && (
-        <Link to="/approvals" className="flex items-center gap-4 rounded-2xl bg-brand-deep p-5 text-white shadow-card transition hover:brightness-110">
-          <span className="grid h-12 w-12 place-items-center rounded-2xl bg-white/15"><BadgeCheck /></span>
-          <div className="mr-auto"><p className="text-lg font-extrabold">{data.pending_payments} payment{data.pending_payments > 1 ? 's' : ''} waiting for approval</p><p className="text-sm text-emerald-100/70">Customers are waiting to unlock the app.</p></div><ArrowRight />
+        <Link to="/approvals" className="flex items-center gap-4 rounded-xl bg-brand-deep p-5 text-white shadow-card transition hover:brightness-110">
+          <span className="grid h-12 w-12 place-items-center rounded-xl bg-white/15"><BadgeCheck /></span>
+          <div className="mr-auto"><p className="text-lg font-bold">{data.pending_payments} payment{data.pending_payments > 1 ? 's' : ''} waiting for approval</p><p className="text-sm text-emerald-100/70">Customers are waiting to unlock the app.</p></div><ArrowRight />
         </Link>)}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <Stat icon={IndianRupee} label="Revenue this month" value={formatINR(data.revenue_month, { decimals: false })} tone="bg-emerald-100 text-emerald-700" />

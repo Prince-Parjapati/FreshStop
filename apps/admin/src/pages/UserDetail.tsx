@@ -7,7 +7,7 @@ import { Initials, Status } from '../lib/ui';
 import { ago, trialOf, useLive } from '../lib/live';
 
 const Stat = ({ icon: Icon, label, value }: { icon: any; label: string; value: string | number }) => (
-  <div className="card flex items-center gap-3 p-4"><span className="grid h-10 w-10 place-items-center rounded-xl bg-brand-soft text-brand"><Icon size={18} /></span><div><p className="text-xs text-slate-500">{label}</p><p className="text-lg font-extrabold">{value}</p></div></div>
+  <div className="card flex items-center gap-3 p-4"><span className="grid h-10 w-10 place-items-center rounded-xl bg-brand-soft text-brand"><Icon size={18} /></span><div><p className="text-xs text-slate-500">{label}</p><p className="text-lg font-bold">{value}</p></div></div>
 );
 const dt = (v?: string | null) => (v ? new Date(v).toLocaleString() : '—');
 
@@ -31,13 +31,13 @@ export default function UserDetail() {
   if (isLoading) return <p className="text-slate-500">Loading…</p>;
   if (error || !data) return <p role="alert" className="text-red-600">Could not load this customer.</p>;
   const { p, st, dev, lic, pay, tk, days, aud } = data; const tr = trialOf(p);
-  const waText = encodeURIComponent(`Hi ${p.full_name}, your Mandi Khata ${tr.label.startsWith('TRIAL ·') ? 'free trial is ending soon' : 'free trial'}. Pay once to keep using the app.`);
+  const waText = encodeURIComponent(`Hi ${p.full_name}, your Mandi Khata ${tr.label.startsWith('TRIAL ·') ? 'free trial is ending soon' : 'free trial'}. Renew your yearly subscription to keep using the app.`);
   return (
     <div className="space-y-6">
       <Link to="/users" className="inline-flex items-center gap-1 text-sm font-semibold text-slate-500 hover:text-brand"><ArrowLeft size={16} />All users</Link>
       <div className="card flex flex-wrap items-center gap-4">
         <Initials name={p.shop_name || p.full_name} />
-        <div className="mr-auto"><h2 className="text-xl font-extrabold">{p.shop_name || p.full_name}</h2>
+        <div className="mr-auto"><h2 className="text-xl font-bold">{p.shop_name || p.full_name}</h2>
           <p className="text-sm text-slate-500">{p.full_name} · {p.phone ?? 'no phone'} · {p.email} · {p.city ?? '—'} · {p.user_code}</p>
           <div className="mt-2 flex flex-wrap gap-2"><Status s={p.status} /><span className={tr.tone}>{tr.label}</span></div></div>
         <div className="flex flex-wrap gap-2">
@@ -81,7 +81,7 @@ export default function UserDetail() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="card"><h3 className="mb-3 font-bold">Licences</h3>{!lic.length && <p className="text-sm text-slate-500">No licence issued.</p>}
-          <ul className="space-y-2 text-sm">{lic.map((l) => <li key={l.id} className="flex justify-between"><span>{l.plans?.name ?? 'Plan'} · {dt(l.issued_at)}</span><Status s={l.status} /></li>)}</ul></div>
+          <ul className="space-y-2 text-sm">{lic.map((l) => <li key={l.id} className="flex justify-between"><span>{l.plans?.name ?? 'Plan'} · {dt(l.issued_at)} → {l.expires_at ? dt(l.expires_at) : 'no expiry'}</span><Status s={l.status} /></li>)}</ul></div>
         <div className="card"><h3 className="mb-3 font-bold">Support tickets</h3>{!tk.length && <p className="text-sm text-slate-500">No tickets.</p>}
           <ul className="space-y-2 text-sm">{tk.map((t) => <li key={t.id} className="flex justify-between gap-3"><span className="truncate">{t.subject}</span><Status s={t.status} /></li>)}</ul></div>
       </div>

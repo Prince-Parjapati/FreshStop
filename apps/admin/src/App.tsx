@@ -45,7 +45,7 @@ export default function App() {
     <div className="flex min-h-screen">
       {open && <div className="fixed inset-0 z-10 bg-black/40 md:hidden" onClick={() => setOpen(false)} />}
       <aside className={`fixed inset-y-0 left-0 z-20 flex w-64 flex-col bg-brand-deep p-4 text-white transition md:sticky md:top-0 md:h-screen md:translate-x-0 ${open ? '' : '-translate-x-full'}`}>
-        <div className="mb-6 flex items-center gap-3 px-2"><img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="h-10 w-10 rounded-xl" /><div><p className="font-extrabold leading-tight">Mandi Khata</p><p className="text-xs text-emerald-200/70">Admin console</p></div>
+        <div className="mb-6 flex items-center gap-3 px-2"><img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="h-10 w-10 rounded-xl" /><div><p className="font-bold leading-tight">Mandi Khata</p><p className="text-xs text-emerald-200/70">Admin console</p></div>
           <button className="ml-auto md:hidden" aria-label="Close menu" onClick={() => setOpen(false)}><X size={20} /></button></div>
         <nav className="flex-1 space-y-5 overflow-y-auto">
           {groups.map(([g, items]) => (

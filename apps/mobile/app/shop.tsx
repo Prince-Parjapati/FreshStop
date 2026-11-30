@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { KScroll as ScrollView } from '../src/ui/kit';
+import { View } from 'react-native';
 import { Stack } from 'expo-router';
 import type { PurchaseMode } from '@mandimart/shared';
 import { useRepo } from '../src/lib/useRepo';

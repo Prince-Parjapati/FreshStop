@@ -15,7 +15,7 @@ export default function Parties() {
     <Screen top>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}><T size="xxl" bold>Parties</T><View style={{ width: 130 }}><Button icon="person-add" label="Add" onPress={() => router.push({ pathname: '/party-form', params: { type: tab === 'SUPPLIER' ? 'SUPPLIER' : 'CUSTOMER' } } as any)} /></View></View>
       <Segmented value={tab} onChange={setTab} options={[{ key: 'ALL', label: 'All' }, { key: 'CUSTOMER', label: 'Customers' }, { key: 'SUPPLIER', label: 'Suppliers' }]} />
-      <View style={{ marginVertical: 12, flexDirection: 'row', alignItems: 'center', backgroundColor: c.surface, borderRadius: radius.md, paddingHorizontal: 12, borderWidth: 1.5, borderColor: c.border }}>
+      <View style={{ marginVertical: 12, flexDirection: 'row', alignItems: 'center', backgroundColor: c.surface, borderRadius: radius.md, paddingHorizontal: 12, borderWidth: 1, borderColor: c.border }}>
         <Ionicons name="search" size={20} color={c.muted} /><TextInput accessibilityLabel="Search parties" placeholder="Search name or phone" placeholderTextColor={c.muted} value={q} onChangeText={(v) => { setQ(v); load(v); }} style={{ flex: 1, minHeight: 48, color: c.text, fontSize: 16, paddingHorizontal: 8 }} />
       </View>
       <FlatList data={list} keyExtractor={(p) => p.id} initialNumToRender={20} windowSize={7} contentContainerStyle={{ gap: 10, paddingBottom: 110 }} showsVerticalScrollIndicator={false}

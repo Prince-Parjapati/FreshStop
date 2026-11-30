@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Alert, ScrollView } from 'react-native';
+import { KScroll as ScrollView } from '../src/ui/kit';
+import { Alert } from 'react-native';
 import { Stack } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FS from 'expo-file-system/legacy';

@@ -1,5 +1,6 @@
-import { useCallback, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { KScroll as ScrollView } from '../src/ui/kit';
+import { View } from 'react-native';
 import { Stack, useFocusEffect } from 'expo-router';
 import { supabase } from '../src/lib/supabase';
 import { Banner, Button, Card, Field, Screen, T } from '../src/ui/kit';
@@ -9,6 +10,8 @@ export default function Support() {
   const load = useCallback(async () => { const { data } = await supabase.from('support_tickets').select('*').order('created_at', { ascending: false }).limit(30); setTickets(data ?? []); }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
   const openT = async (id: string) => { setOpen(id); const { data } = await supabase.from('ticket_messages').select('*, profiles(role)').eq('ticket_id', id).order('created_at'); setThread(data ?? []); };
+  // keep an open conversation fresh so the admin's reply shows up without reopening
+  useEffect(() => { if (!open) return; const t = setInterval(() => { supabase.from('ticket_messages').select('*, profiles(role)').eq('ticket_id', open).order('created_at').then(({ data }) => data && setThread(data)); }, 8000); return () => clearInterval(t); }, [open]);
   const create = async () => {
     setErr(''); if (subject.trim().length < 3 || body.trim().length < 5) return setErr('Please describe your problem');
     const { data: u } = await supabase.auth.getUser();
