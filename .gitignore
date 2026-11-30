@@ -11,3 +11,4 @@ android
 ios
 .DS_Store
 coverage
+credentials.json
