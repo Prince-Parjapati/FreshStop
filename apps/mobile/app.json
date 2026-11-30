@@ -38,6 +38,8 @@
       },
       "permissions": [
         "android.permission.READ_CONTACTS",
+        "android.permission.WRITE_CONTACTS",
+        "android.permission.READ_CONTACTS",
         "android.permission.WRITE_CONTACTS"
       ]
     },
@@ -51,6 +53,13 @@
         "projectId": "a3e20aa3-ab3d-49a2-970e-ea8014e995c1"
       }
     },
-    "owner": "veg-mart-organization"
+    "owner": "veg-mart-organization",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/a3e20aa3-ab3d-49a2-970e-ea8014e995c1"
+    },
+    "ios": {}
   }
 }
