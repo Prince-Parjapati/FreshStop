@@ -6,8 +6,8 @@ import { Initials, Status } from '../lib/ui';
 import { ago, trialOf, useLive } from '../lib/live';
 export default function Users() {
   const qc = useQueryClient(); useLive(['profiles'], ['users']); const [q, setQ] = useState(''); const [status, setStatus] = useState('');
-  const { data = [], isLoading } = useQuery({ queryKey: ['users', q, status], refetchInterval: 15000, queryFn: async () => {
-    let s = supabase.from('profiles').select('*, usage_stats(vouchers_count,parties_count,items_count,last_backup_at,sessions), licences(status,expires_at)').eq('role', 'user').order('created_at', { ascending: false }).limit(200);
+  const { data = [], isLoading, error } = useQuery({ queryKey: ['users', q, status], refetchInterval: 15000, queryFn: async () => {
+    let s = supabase.from('profiles').select('*, usage_stats(vouchers_count,parties_count,items_count,last_backup_at,sessions), licences!licences_user_id_fkey(status,expires_at)').eq('role', 'user').order('created_at', { ascending: false }).limit(200);
     const now = new Date().toISOString();
     if (status === 'TRIAL') s = s.neq('status', 'ACTIVE').neq('status', 'BLOCKED').gt('trial_ends_at', now);
     else if (status === 'TRIAL_ENDED') s = s.neq('status', 'ACTIVE').neq('status', 'BLOCKED').lte('trial_ends_at', now);
@@ -26,7 +26,7 @@ export default function Users() {
         <input className="input max-w-xs" placeholder="Search name/shop/phone/code" value={q} onChange={(e) => setQ(e.target.value)} />
         <select className="input w-36" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">All</option><option value="TRIAL">In free trial</option><option value="TRIAL_ENDED">Trial ended</option>{['ACTIVE', 'PENDING', 'BLOCKED', 'EXPIRED', 'REJECTED'].map((s) => <option key={s}>{s}</option>)}</select>
         <button className="btn-ghost" onClick={() => csv(data.map(({ usage_stats, licences, ...r }) => r), 'users')}>CSV</button></div>
-      <div className="card overflow-x-auto p-0">{isLoading ? <p className="p-4">Loading…</p> : (
+      <div className="card overflow-x-auto p-0">{isLoading ? <p className="p-4">Loading…</p> : error ? <p role="alert" className="p-4 text-claret-600">Could not load users: {(error as Error).message}</p> : (
         <table className="w-full"><thead><tr><th className="th">User</th><th className="th">City</th><th className="th">Plan</th><th className="th">Last seen</th><th className="th">Ver</th><th className="th">Usage</th><th className="th"></th></tr></thead>
           <tbody>{data.map((u) => (
             <tr key={u.id} className="tr">
