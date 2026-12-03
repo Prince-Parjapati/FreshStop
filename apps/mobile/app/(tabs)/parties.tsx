@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { FlatList, TextInput, View } from 'react-native';
+import { FlatList, Pressable, TextInput, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useRepo } from '../../src/lib/useRepo';
@@ -20,9 +20,10 @@ export default function Parties() {
       </View>
       <FlatList data={list} keyExtractor={(p) => p.id} initialNumToRender={20} windowSize={7} contentContainerStyle={{ gap: 10, paddingBottom: 110 }} showsVerticalScrollIndicator={false}
         ListEmptyComponent={<View style={{ alignItems: 'center', padding: 32, gap: 8 }}><Ionicons name="people-outline" size={44} color={c.muted} /><T muted>No parties yet. Tap Add to create one.</T></View>}
-        renderItem={({ item }) => <Row icon={item.type === 'CUSTOMER' ? 'person' : 'leaf'} tint={item.type === 'CUSTOMER' ? c.primary : c.purple}
+        renderItem={({ item }) => <Row icon={item.type === 'CUSTOMER' ? 'person' : 'leaf'} tint={item.type === 'CUSTOMER' ? c.tint.ink : c.tint.umber}
           title={item.name} sub={[item.name_hi, item.type === 'CUSTOMER' ? 'Customer' : 'Supplier', item.phone, item.city].filter(Boolean).join(' · ')}
-          onPress={() => router.push(`/ledger/${item.id}` as any)} onLongPress={() => router.push({ pathname: '/party-form', params: { id: item.id } } as any)} right={<Amount paise={item.balance} bold />} />} />
+          onPress={() => router.push(`/ledger/${item.id}` as any)} onLongPress={() => router.push({ pathname: '/party-form', params: { id: item.id } } as any)}
+          right={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Amount paise={item.balance} bold /><Pressable accessibilityRole="button" accessibilityLabel={`Edit ${item.name}`} hitSlop={10} onPress={() => router.push({ pathname: '/party-form', params: { id: item.id } } as any)}><Ionicons name="create-outline" size={20} color={c.muted} /></Pressable></View>} />} />
     </Screen>
   );
 }

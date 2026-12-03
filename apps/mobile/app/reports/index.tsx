@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Stack } from 'expo-router';
-import { formatINR } from '@mandimart/shared';
+import { daysAgoISO, formatINR } from '@mandimart/shared';
 import { today, useRepo } from '../../src/lib/useRepo';
 import { shareText, toCsv } from '../../src/lib/share';
 import { Button, Card, Screen, T } from '../../src/ui/kit';
@@ -10,7 +10,7 @@ import { useT } from '../../src/i18n';
 export default function Reports() {
   const repo = useRepo(); const t = useT(); const [days, setDays] = useState(29);
   const [pl, setPl] = useState<any>(null); const [tb, setTb] = useState<any>(null); const [items, setItems] = useState<any[]>([]);
-  const from = () => { const d = new Date(); d.setDate(d.getDate() - days); return d.toISOString().slice(0, 10); };
+  const from = () => daysAgoISO(days);
   useEffect(() => { if (!repo) return; repo.profitLoss(from(), today()).then(setPl); repo.trialBalance(today()).then(setTb); repo.itemWiseSales(from(), today()).then(setItems); }, [repo, days]);
   const row = (l: string, v: number, b?: boolean) => <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T bold={b}>{l}</T><T bold={b}>{formatINR(v)}</T></View>;
   return (

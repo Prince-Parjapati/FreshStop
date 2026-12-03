@@ -85,7 +85,11 @@ export function evaluateMath(expr: string | number | null | undefined): number {
   const out = add();
   return Number.isFinite(out) ? Math.round(out * 1000) / 1000 : 0;
 }
-/** Original-app commission expression: "50+20" means successive percentages (50% then 20% => 60%). Plain "5" is 5%. */
+/**
+ * Legacy "successive percentage" reading of an expression ("50+20" => 60%). NOT used by the app any more:
+ * MandiMart evaluates the commission field as plain arithmetic ("5+2" => 7%), and VegMart now matches it via evaluateMath.
+ * Kept exported for backward compatibility only.
+ */
 export function evaluateCommissionRate(str: string): number {
   if (!str) return 0;
   const neg = /^\s*-/.test(str); // a leading minus means the commission is deducted instead of added

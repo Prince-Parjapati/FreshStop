@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Keyboard, Platform, Pressable, StatusBar, ScrollView, ScrollViewProps, Text, TextInput, View, ViewStyle, TextInputProps, StyleProp } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { evaluateCommissionRate, evaluateMath, formatINR } from '@mandimart/shared';
+import { evaluateMath, formatINR } from '@mandimart/shared';
 import { useTheme } from './theme';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -55,7 +55,7 @@ export const T = ({ children, size = 'md', bold, muted, color, center, numberOfL
 export const Button = ({ label, onPress, kind = 'primary', loading, disabled, icon }: { label: string; onPress: () => void; kind?: 'primary' | 'ghost' | 'danger'; loading?: boolean; disabled?: boolean; icon?: IconName }) => {
   const { c, radius } = useTheme();
   const bg = kind === 'primary' ? c.primary : kind === 'danger' ? c.dangerSoft : c.soft;
-  const fg = kind === 'primary' ? '#fff' : kind === 'danger' ? c.danger : c.primary;
+  const fg = kind === 'primary' ? c.onPrimary : kind === 'danger' ? c.danger : c.primary;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled }} disabled={disabled || loading} onPress={onPress} android_ripple={{ color: '#0002' }}
       style={({ pressed }) => ({ minHeight: 48, borderRadius: radius.md, backgroundColor: bg, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.45 : pressed ? 0.88 : 1, paddingHorizontal: 16, paddingVertical: 8 })}>
@@ -85,14 +85,14 @@ export const Field = ({ label, error, onFocus, ...p }: TextInputProps & { label:
     </View>
   );
 };
-/** Amount coloured by Dr/Cr: positive (receivable) green, negative (payable) red. */
+/** Amount coloured by Dr/Cr: positive (receivable) in ink, negative (payable) in claret. */
 export const Amount = ({ paise, size = 'md', bold }: { paise: number; size?: 'sm' | 'md' | 'lg' | 'xl' | 'xxl'; bold?: boolean }) => {
   const { c } = useTheme();
-  return <T size={size} bold={bold} color={paise > 0 ? c.primary : paise < 0 ? c.danger : c.muted}>{formatINR(Math.abs(paise))}{paise > 0 ? ' Dr' : paise < 0 ? ' Cr' : ''}</T>;
+  return <T size={size} bold={bold} color={paise > 0 ? c.text : paise < 0 ? c.danger : c.muted}>{formatINR(Math.abs(paise))}{paise > 0 ? ' Dr' : paise < 0 ? ' Cr' : ''}</T>;
 };
 export const Banner = ({ text, tone = 'warn' }: { text: string; tone?: 'warn' | 'error' }) => {
   const { c, radius } = useTheme();
-  return <View accessibilityRole="alert" style={{ backgroundColor: tone === 'error' ? c.dangerSoft : c.accentSoft, padding: 12, borderRadius: radius.md, flexDirection: 'row', gap: 8, alignItems: 'center' }}><Ionicons name={tone === 'error' ? 'alert-circle' : 'information-circle'} size={20} color={tone === 'error' ? c.danger : '#B45309'} /><Text style={{ color: c.text, flex: 1 }}>{text}</Text></View>;
+  return <View accessibilityRole="alert" style={{ backgroundColor: tone === 'error' ? c.dangerSoft : c.accentSoft, padding: 12, borderRadius: radius.md, flexDirection: 'row', gap: 8, alignItems: 'center' }}><Ionicons name={tone === 'error' ? 'alert-circle' : 'information-circle'} size={20} color={tone === 'error' ? c.danger : c.accent} /><Text style={{ color: c.text, flex: 1 }}>{text}</Text></View>;
 };
 /** Round tinted icon container used in tiles and list rows. */
 export const IconBadge = ({ name, color, size = 44 }: { name: IconName; color: string; size?: number }) => (
@@ -101,7 +101,7 @@ export const IconBadge = ({ name, color, size = 44 }: { name: IconName; color: s
 /** Pill filter chip. */
 export const Chip = ({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) => {
   const { c } = useTheme();
-  return <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress} style={{ paddingHorizontal: 16, minHeight: 40, justifyContent: 'center', borderRadius: 999, backgroundColor: on ? c.primary : c.surface, borderWidth: 1, borderColor: on ? c.primary : c.border }}><Text style={{ color: on ? '#fff' : c.text, fontWeight: '600' }}>{label}</Text></Pressable>;
+  return <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress} style={{ paddingHorizontal: 16, minHeight: 40, justifyContent: 'center', borderRadius: 999, backgroundColor: on ? c.primary : c.surface, borderWidth: 1, borderColor: on ? c.primary : c.border }}><Text style={{ color: on ? c.onPrimary : c.text, fontWeight: '600' }}>{label}</Text></Pressable>;
 };
 /** Horizontally scrolling chip row. */
 export const ChipRow = ({ children }: { children: React.ReactNode }) => <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingVertical: 2 }}>{children}</ScrollView>;
@@ -112,14 +112,14 @@ export const Segmented = <K extends string>({ value, options, onChange }: { valu
 };
 export const Section = ({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) => {
   const { c } = useTheme();
-  return <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}><Text style={{ fontSize: 13, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase', color: c.muted }}>{title}</Text>{!!action && <Pressable onPress={onAction} hitSlop={8}><Text style={{ color: c.primary, fontWeight: '700' }}>{action}</Text></Pressable>}</View>;
+  return <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}><Text style={{ fontSize: 13, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase', color: c.muted }}>{title}</Text>{!!action && <Pressable onPress={onAction} hitSlop={8}><Text style={{ color: c.accent, fontWeight: '700' }}>{action}</Text></Pressable>}</View>;
 };
 /** Standard tappable list row card: icon + title/subtitle + trailing content. */
 export const Row = ({ icon, tint, title, sub, right, onPress, onLongPress, selected }: { icon?: IconName; tint?: string; title: string; sub?: string; right?: React.ReactNode; onPress?: () => void; onLongPress?: () => void; selected?: boolean }) => {
   const { c, radius, shadow } = useTheme();
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} onLongPress={onLongPress} style={({ pressed }) => ({ backgroundColor: c.surface, borderRadius: radius.lg, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.9 : 1, ...shadow, borderColor: selected ? c.primary : c.border })}>
-      {!!icon && <IconBadge name={icon} color={tint ?? c.primary} />}
+    <Pressable accessibilityRole="button" onPress={onPress} onLongPress={onLongPress} style={({ pressed }) => ({ backgroundColor: selected ? c.accentSoft : c.surface, borderRadius: radius.lg, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.9 : 1, ...shadow, borderColor: selected ? c.accent : c.border, borderWidth: selected ? 1.5 : 1 })}>
+      {!!icon && <IconBadge name={icon} color={tint ?? c.tint.ink} />}
       <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: c.text, fontWeight: '600', fontSize: 15 }}>{title}</Text>{!!sub && <Text numberOfLines={1} style={{ color: c.muted, fontSize: 13, marginTop: 2 }}>{sub}</Text>}</View>
       {right}
     </Pressable>
@@ -145,25 +145,23 @@ const fmtNum = (n: number) => String(Number(n.toFixed(3)));
 /**
  * Number input that accepts minus and calculator-style entry ("50-2", "12*4+3", "(10+5)/3"), shows the result live
  * as "= 48" and replaces the expression with its result when you leave the field. Operator keys sit above the keypad.
- * mode="percent" is for commission ("50+20" = successive percentages): only "+" is offered and the text is never collapsed.
+ * mode="percent" is for commission: plain arithmetic like MandiMart ("5+2" = 7%, "-3" deducts 3%); the typed text is kept, with the result shown live.
  */
 export const NumberField = ({ label, value, onChangeText, mode = 'calc', onFocus, onBlur, ...p }: Omit<TextInputProps, 'value' | 'onChangeText' | 'keyboardType'> & { label: string; value: string; onChangeText: (v: string) => void; error?: string; mode?: 'calc' | 'percent' }) => {
   const { c } = useTheme(); const [focus, setFocus] = useState(false);
   const pct = mode === 'percent';
-  const sanitize = (v: string) => (pct ? v.replace(/[–—−]/g, '-').replace(/[^0-9.+\-]/g, '').replace(/(?!^)-/g, '') : v.replace(/×/g, '*').replace(/÷/g, '/').replace(/[–—−]/g, '-').replace(/[^0-9.+\-*/()]/g, ''));
-  const expr = pct ? /\d\+\d/.test(value) : isExpression(value);
-  const negPct = pct && /^-\d/.test(value);
-  const hint = pct ? (expr || negPct ? ` = ${evaluateCommissionRate(value)}%` : '') : expr ? ` = ${fmtNum(evaluateMath(value))}` : '';
+  const sanitize = (v: string) => (pct ? v.replace(/[–—−]/g, '-').replace(/[^0-9.+\-]/g, '') : v.replace(/×/g, '*').replace(/÷/g, '/').replace(/[–—−]/g, '-').replace(/[^0-9.+\-*/()]/g, ''));
+  const expr = isExpression(value);
+  const hint = expr ? (pct ? ` = ${fmtNum(evaluateMath(value))}%` : ` = ${fmtNum(evaluateMath(value))}`) : '';
   const collapse = () => { if (!pct && expr) onChangeText(fmtNum(evaluateMath(value))); };
   const add = (op: string) => {
-    if (pct) { if (op === 'neg') onChangeText(value.startsWith('-') ? value.slice(1) : '-' + value); else if (value && !/[+\-]$/.test(value)) onChangeText(value + '+'); return; }
     if (!value) { if (op === '-') onChangeText('-'); return; }
     onChangeText(/[+\-*/]$/.test(value) ? value.slice(0, -1) + op : value + op);
   };
-  const ops: [string, string, string][] = pct ? [['neg', '−', 'Deduct (start with minus)'], ['+', '+', 'Add percentage']] : [['+', '+', 'Plus'], ['-', '−', 'Minus'], ['*', '×', 'Times'], ['/', '÷', 'Divide']];
+  const ops: [string, string, string][] = pct ? [['+', '+', 'Plus'], ['-', '−', 'Minus (deduct)']] : [['+', '+', 'Plus'], ['-', '−', 'Minus'], ['*', '×', 'Times'], ['/', '÷', 'Divide']];
   const key = (txt: string, a11y: string, onPress: () => void, strong?: boolean) => (
     <Pressable key={a11y} accessibilityRole="button" accessibilityLabel={a11y} onPressIn={onPress} hitSlop={4} style={({ pressed }) => ({ minWidth: 44, minHeight: 38, paddingHorizontal: 12, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: strong ? c.primary : c.soft, opacity: pressed ? 0.8 : 1 })}>
-      <Text style={{ color: strong ? '#fff' : c.primary, fontWeight: '700', fontSize: 18 }}>{txt}</Text>
+      <Text style={{ color: strong ? c.onPrimary : c.primary, fontWeight: '700', fontSize: 18 }}>{txt}</Text>
     </Pressable>
   );
   return (
@@ -171,6 +169,19 @@ export const NumberField = ({ label, value, onChangeText, mode = 'calc', onFocus
       <Field label={`${label}${hint}`} accessibilityLabel={label} keyboardType="decimal-pad" value={value} onChangeText={(v) => onChangeText(sanitize(v))}
         onFocus={(e) => { setFocus(true); onFocus?.(e); }} onBlur={(e) => { setFocus(false); collapse(); onBlur?.(e); }} onSubmitEditing={collapse} {...p} />
       {focus && <View style={{ flexDirection: 'row', gap: 8 }}>{ops.map(([op, txt, a11y]) => key(txt, a11y, () => add(op)))}{!pct && expr ? key('=', 'Calculate', collapse, true) : null}</View>}
+    </View>
+  );
+};
+
+/** Password input with a show/hide toggle. */
+export const PasswordField = ({ label, error, ...p }: Omit<TextInputProps, 'secureTextEntry'> & { label: string; error?: string }) => {
+  const { c } = useTheme(); const [show, setShow] = useState(false);
+  return (
+    <View>
+      <Field label={label} error={error} secureTextEntry={!show} autoCapitalize="none" autoCorrect={false} {...p} />
+      <Pressable accessibilityRole="button" accessibilityLabel={show ? 'Hide password' : 'Show password'} onPress={() => setShow((v) => !v)} hitSlop={8} style={{ position: 'absolute', right: 12, top: label.trim() ? 30 : 8, minHeight: 36, justifyContent: 'center' }}>
+        <Ionicons name={show ? 'eye-off-outline' : 'eye-outline'} size={22} color={c.muted} />
+      </Pressable>
     </View>
   );
 };

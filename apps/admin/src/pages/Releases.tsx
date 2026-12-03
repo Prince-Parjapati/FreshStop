@@ -14,7 +14,7 @@ export default function Releases() {
         <input className="input md:col-span-2" placeholder="APK URL (GitHub Releases)" type="url" required value={f.apk_url} onChange={(e) => setF({ ...f, apk_url: e.target.value })} />
         <textarea className="input md:col-span-2 py-2" placeholder="Changelog" value={f.changelog} onChange={(e) => setF({ ...f, changelog: e.target.value })} />
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.mandatory} onChange={(e) => setF({ ...f, mandatory: e.target.checked })} />Mandatory update</label>
-        <button className="btn-primary">Publish</button>{add.error && <p role="alert" className="text-red-600">{String(add.error)}</p>}</form>
+        <button className="btn-primary">Publish</button>{add.error && <p role="alert" className="text-claret-600">{String(add.error)}</p>}</form>
       <div className="card"><ul className="space-y-1 text-sm">{data.map((v: any) => <li key={v.id}><b>{v.version_name}</b> (#{v.version_code}) {v.mandatory && '· mandatory'} — {v.changelog}</li>)}</ul></div></div>
   );
 }

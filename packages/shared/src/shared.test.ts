@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatINR, toPaise, saleNet, purchaseNet, amountInWords, financialYear, voucherNo, licenceState, evaluateMath, evaluateCommissionRate } from './index';
+import { formatINR, toPaise, saleNet, purchaseNet, amountInWords, financialYear, voucherNo, licenceState, evaluateMath, evaluateCommissionRate, localISO, daysAgoISO, prevDayISO } from './index';
 
 describe('money', () => {
   it('formats Indian grouping', () => {
@@ -48,4 +48,26 @@ describe('calculator fields', () => {
     expect(evaluateMath('abc')).toBe(0); expect(evaluateMath('1/0')).toBe(0); expect(evaluateMath('process.exit()')).toBe(0);
   });
   it('successive commission', () => { expect(evaluateCommissionRate('50+20')).toBe(60); expect(evaluateCommissionRate('5')).toBe(5); expect(evaluateCommissionRate('')).toBe(0); });
+});
+describe('local dates', () => {
+  it('formats the local calendar day, not the UTC day', () => {
+    // 02:00 local on 15 Jan is still the 15th (its UTC date could be the 14th in IST)
+    expect(localISO(new Date(2026, 0, 15, 2, 0))).toBe('2026-01-15');
+    expect(localISO(new Date(2026, 11, 31, 23, 59))).toBe('2026-12-31');
+  });
+  it('steps days across month and year ends', () => {
+    expect(daysAgoISO(1, new Date(2026, 2, 1))).toBe('2026-02-28');
+    expect(daysAgoISO(29, new Date(2026, 0, 10))).toBe('2025-12-12');
+    expect(prevDayISO('2026-01-01')).toBe('2025-12-31');
+    expect(prevDayISO('2024-03-01')).toBe('2024-02-29');
+  });
+});
+describe('licence clock rollback', () => {
+  const c = { uid: 'u', plan: 'p', iat: 1_000_000, exp: null, dev: 'd', graceDays: 14, status: 'ACTIVE' as const };
+  const D = 86400000;
+  it('rejects a device clock behind the token issue time', () => {
+    const issued = c.iat * 1000;
+    expect(licenceState(c, issued + 1000, issued, issued)).toBe('OK');
+    expect(licenceState(c, issued - 2 * D, issued - 2 * D, 0)).toBe('CLOCK_TAMPER');
+  });
 });

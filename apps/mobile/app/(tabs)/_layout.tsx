@@ -18,7 +18,7 @@ export default function TabsLayout() {
         tabBarButton: (p) => (
           <View style={{ flex: 1, alignItems: 'center' }}>
             <Pressable accessibilityRole="button" accessibilityLabel={t('entry')} onPress={p.onPress as any} style={({ pressed }) => ({ top: -18, width: 62, height: 62, borderRadius: 31, backgroundColor: c.primary, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.9 : 1, ...shadow, borderWidth: 4, borderColor: c.bg, shadowOpacity: 0.25 })}>
-              <Ionicons name="add" size={34} color="#fff" />
+              <Ionicons name="add" size={34} color={c.onPrimary} />
             </Pressable>
           </View>) }} />
       <Tabs.Screen name="more" options={{ title: t('more'), tabBarIcon: icon('grid', 'grid-outline') }} />

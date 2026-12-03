@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { KScroll as ScrollView } from '../src/ui/kit';
-import { Alert, Pressable, View } from 'react-native';
+import { Alert, View } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import * as Contacts from 'expo-contacts';
-import { evaluateCommissionRate, evaluateMath, toPaise } from '@mandimart/shared';
+import { evaluateMath, toPaise } from '@mandimart/shared';
 import { useRepo } from '../src/lib/useRepo';
 import { toHindi } from '../src/lib/translate';
 import { Banner, Button, Card, Field, NumberField, Screen, T } from '../src/ui/kit';
@@ -31,7 +31,10 @@ export default function PartyForm() {
   const save = async () => {
     const name = f.name.trim().replace(/\s+/g, ' '); if (name.length < 2) return setErr('Name is required');
     if (f.phone && !/^\d{10}$/.test(f.phone.replace(/\D/g, '').slice(-10))) return setErr('Enter a valid 10-digit phone number');
-    const com = evaluateCommissionRate(f.com); if (Math.abs(com) > 100) return setErr('Commission cannot exceed 100%');
+    if (f.gstin.trim() && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(f.gstin.trim().toUpperCase())) return setErr('Invalid GST number (format 22ABCDE1234F1Z5)');
+    if (f.pan.trim() && !/^[A-Z]{5}\d{4}[A-Z]$/.test(f.pan.trim().toUpperCase())) return setErr('PAN looks invalid (e.g. ABCDE1234F)');
+    if (f.bankIfsc.trim() && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(f.bankIfsc.trim().toUpperCase())) return setErr('IFSC looks invalid (e.g. SBIN0001234)');
+    const com = evaluateMath(f.com); if (Math.abs(com) > 100) return setErr('Commission cannot exceed 100%');
     setBusy(true);
     try {
       const open = Math.abs(toPaise(evaluateMath(f.opening))) * (side === 'CR' ? -1 : 1);
@@ -53,7 +56,7 @@ export default function PartyForm() {
         <Card style={{ gap: 8 }}><T bold>Opening balance</T>
           <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 2 }}><NumberField label="Opening amount ₹ (sign ignored, use DR/CR)" value={f.opening} onChangeText={set('opening')} /></View><View style={{ flex: 1, justifyContent: 'flex-end', gap: 6 }}><Button kind={side === 'DR' ? 'primary' : 'ghost'} label="DR (lena)" onPress={() => setSide('DR')} /></View><View style={{ flex: 1, justifyContent: 'flex-end' }}><Button kind={side === 'CR' ? 'primary' : 'ghost'} label="CR (dena)" onPress={() => setSide('CR')} /></View></View>
           <T size="xs" muted>DR = party owes you. CR = you owe the party.</T></Card>
-        <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><View style={{ gap: 6 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><T size="xs" bold muted>Commission % (50+20 ok)</T><Pressable accessibilityLabel="Add plus to commission" hitSlop={{ top: 14, bottom: 14, left: 18, right: 18 }} onPress={() => { if (f.com && !/\+$/.test(f.com)) set('com')(f.com + '+'); }}><T size="xs" bold color="#16A34A">＋ add</T></Pressable></View><Field label=" " accessibilityLabel="Commission percent" keyboardType="decimal-pad" value={f.com} onChangeText={(v) => set('com')(v.replace(/[^0-9.+]/g, ''))} /></View></View><View style={{ flex: 1 }}><Field label="Credit days" keyboardType="number-pad" value={f.creditDays} onChangeText={set('creditDays')} /></View></View>
+        <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><NumberField mode="percent" label="Commission % (5+2 ok)" value={f.com} onChangeText={set('com')} placeholder="0" /></View><View style={{ flex: 1 }}><Field label="Credit days" keyboardType="number-pad" value={f.creditDays} onChangeText={set('creditDays')} /></View></View>
         <NumberField label="Credit limit ₹ (warns when exceeded)" value={f.creditLimit} onChangeText={set('creditLimit')} />
         <Card style={{ gap: 8 }}><T bold>Tax & bank (optional)</T><Field label="GST No" autoCapitalize="characters" value={f.gstin} onChangeText={set('gstin')} /><Field label="PAN No" autoCapitalize="characters" value={f.pan} onChangeText={set('pan')} /><Field label="Bank name" value={f.bankName} onChangeText={set('bankName')} /><Field label="Account no." keyboardType="number-pad" value={f.bankAccountNo} onChangeText={set('bankAccountNo')} /><Field label="IFSC" autoCapitalize="characters" value={f.bankIfsc} onChangeText={set('bankIfsc')} /></Card>
         {!!err && <Banner tone="error" text={err} />}

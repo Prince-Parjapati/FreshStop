@@ -23,7 +23,7 @@ export function Picker({ label, placeholder, value, options, onSelect, onAdd, ad
           <TextInput autoFocus placeholder="Search…" placeholderTextColor={c.muted} value={q} onChangeText={setQ} accessibilityLabel="Search"
             style={{ minHeight: 48, borderRadius: radius.md, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, color: c.text, paddingHorizontal: 12, fontSize: 16 }} />
           <FlatList data={f} keyExtractor={(o) => o.id} keyboardShouldPersistTaps="handled"
-            ListHeaderComponent={onAdd ? <Pressable onPress={() => { setOpen(false); onAdd(q.trim()); }} style={{ minHeight: 48, justifyContent: 'center' }}><Text style={{ color: c.primary, fontWeight: '700' }}>{addLabel}{q.trim() ? ` “${q.trim()}”` : ''}</Text></Pressable> : null}
+            ListHeaderComponent={onAdd ? <Pressable onPress={() => { setOpen(false); onAdd(q.trim()); }} style={{ minHeight: 48, justifyContent: 'center' }}><Text style={{ color: c.accent, fontWeight: '700' }}>{addLabel}{q.trim() ? ` “${q.trim()}”` : ''}</Text></Pressable> : null}
             ListEmptyComponent={<Text style={{ color: c.muted, padding: 12 }}>No matches</Text>}
             renderItem={({ item }) => (
               <Pressable accessibilityRole="button" onPress={() => { onSelect(item); setOpen(false); }} style={{ minHeight: 52, justifyContent: 'center', borderBottomWidth: 1, borderColor: c.border, flexDirection: 'row', alignItems: 'center' }}>

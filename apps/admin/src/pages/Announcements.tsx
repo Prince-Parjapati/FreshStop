@@ -15,6 +15,6 @@ export default function Announcements() {
         <textarea className="input py-2" placeholder="Message" required value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} />
         <select className="input" value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })}>{['info', 'warning', 'promo', 'maintenance'].map((t) => <option key={t}>{t}</option>)}</select>
         <button className="btn-primary">Broadcast</button></form>
-      {data.map((a: any) => <div key={a.id} className="card flex items-center justify-between"><div><b>{a.title}</b> <span className="text-xs text-slate-500">({a.type})</span><p className="text-sm">{a.body}</p></div><button className="btn-ghost" onClick={() => toggle.mutate(a)}>{a.is_active ? 'Disable' : 'Enable'}</button></div>)}</div>
+      {data.map((a: any) => <div key={a.id} className="card flex items-center justify-between"><div><b>{a.title}</b> <span className="text-xs text-stone-500">({a.type})</span><p className="text-sm">{a.body}</p></div><button className="btn-ghost" onClick={() => toggle.mutate(a)}>{a.is_active ? 'Disable' : 'Enable'}</button></div>)}</div>
   );
 }

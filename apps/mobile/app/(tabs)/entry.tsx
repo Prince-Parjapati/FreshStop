@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { KScroll as ScrollView } from '../../src/ui/kit';
 import { Pressable, Text, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { evaluateCommissionRate, evaluateMath, formatINR, grossPaise, purchaseNet, saleNet, type PurchaseMode } from '@mandimart/shared';
+import { evaluateMath, formatINR, purchaseNet, saleNet, type PurchaseMode } from '@mandimart/shared';
 import { today, useRepo } from '../../src/lib/useRepo';
 import { Amount, Banner, Button, Card, Chip, ChipRow, Field, NumberField, Screen, T } from '../../src/ui/kit';
 import { DatePicker } from '../../src/ui/DatePicker';
@@ -18,6 +18,8 @@ const UNITS = ['KG', 'PCS', 'BAG', 'DZN', 'CRATE'];
 const MODES: Mode[] = ['CASH', 'UPI', 'BANK', 'CHEQUE', 'NEFT'];
 const r2 = (n: number) => (Math.round(n * 100) / 100).toString();
 const paise = (s: string) => Math.round(evaluateMath(s) * 100);
+/** Commission % is plain arithmetic, exactly like MandiMart: "5+2" is 7%, "-3" deducts 3%. */
+const pct = (s: string) => evaluateMath(s);
 
 export default function Entry() {
   const repo = useRepo(); const { c } = useTheme(); const t = useT(); const router = useRouter();
@@ -46,14 +48,15 @@ export default function Entry() {
     (async () => {
       const tx = await repo.getTransaction(id); if (!tx) return;
       setKind(tx.type); setParty(tx.party_id ?? ''); setDate(dup ? today() : tx.date); setEditId(edit ? id : null); setNarr(tx.narration ?? '');
-      if (tx.type === 'SALE' || tx.type === 'PURCHASE') setLines((await repo.billItems(id)).map((b: any) => ({ itemName: b.item_name, qty: String(b.qty), unit: b.unit, rate: r2(b.rate_paise / 100), total: r2((b.qty * b.rate_paise) / 100), com: b.commission_pct ? String(b.commission_pct) : '', del: b.delivery_paise ? r2(b.delivery_paise / 100) : '' })));
+      if (tx.type === 'SALE' || tx.type === 'PURCHASE') setLines((await repo.billItems(id)).map((b: any) => ({ itemName: b.item_name, qty: String(b.qty), unit: b.unit, rate: r2(b.rate_paise / 100), total: r2(b.gross_paise / 100), com: b.commission_pct ? String(b.commission_pct) : '', del: b.delivery_paise ? r2(b.delivery_paise / 100) : '' })));
       else { setAmt(r2(tx.total_paise / 100)); setMode((tx.mode as Mode) ?? 'CASH'); setBank(tx.bank_name ?? ''); setChequeNo(tx.cheque_no ?? ''); setChequeDate(tx.cheque_date ?? today()); setUtr(tx.ref_no ?? ''); }
     })();
   }, [repo, edit, dup]);
 
   const bill = kind === 'SALE' || kind === 'PURCHASE';
   const calc = lines.map((l) => {
-    const g = grossPaise(evaluateMath(l.qty), paise(l.rate)); const b = { gross: g, commissionPct: evaluateCommissionRate(l.com), delivery: paise(l.del) };
+    // the Total field is the exact line amount (typing a total back-solves the rate but never changes the total by a paisa)
+    const g = Math.max(0, paise(l.total)); const b = { gross: g, commissionPct: pct(l.com), delivery: paise(l.del) };
     return { g, net: kind === 'SALE' ? saleNet(b) : purchaseNet(b, pmode) };
   });
   const gross = calc.reduce((s, x) => s + x.g, 0), net = calc.reduce((s, x) => s + x.net, 0);
@@ -65,9 +68,11 @@ export default function Entry() {
   const setLine = (i: number, k: keyof Line, v: string) => setLines((ls) => ls.map((l, j) => {
     if (j !== i) return l;
     const n = { ...l, [k]: v };
-    const q = evaluateMath(n.qty);
-    if (k === 'qty' || k === 'rate') n.total = q > 0 && evaluateMath(n.rate) > 0 ? r2(q * evaluateMath(n.rate)) : '';
-    if (k === 'total') n.rate = q > 0 && evaluateMath(v) > 0 ? r2(evaluateMath(v) / q) : n.rate;
+    const q = evaluateMath(n.qty), rate = evaluateMath(n.rate), tot = evaluateMath(n.total);
+    // identical to MandiMart: rate -> total; total -> rate; qty re-prices from the rate, or back-solves the rate when only a total exists
+    if (k === 'rate') n.total = q > 0 && rate > 0 ? r2(q * rate) : '';
+    else if (k === 'total') n.rate = q > 0 && tot > 0 ? r2(tot / q) : '';
+    else if (k === 'qty') { if (rate > 0) n.total = q > 0 ? r2(q * rate) : ''; else if (tot > 0) n.rate = q > 0 ? r2(tot / q) : ''; }
     return n;
   }));
   const patchLine = (i: number, p: Partial<Line>) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...p } : l)));
@@ -86,8 +91,9 @@ export default function Entry() {
       let r;
       if (bill) {
         const ls = lines.filter((l) => l.itemName.trim() || l.qty || l.rate);
-        if (!ls.length || ls.some((l) => !l.itemName.trim() || !(evaluateMath(l.qty) > 0) || !(evaluateMath(l.rate) > 0))) throw new Error('Enter item, qty and rate on every line');
-        const payload = { partyId: party, date, narration: narr || undefined, lines: ls.map((l) => ({ itemName: l.itemName.trim(), qty: evaluateMath(l.qty), unit: l.unit, ratePaise: paise(l.rate), commissionPct: evaluateCommissionRate(l.com), deliveryPaise: paise(l.del) })) };
+        if (!ls.length || ls.some((l) => !l.itemName.trim() || !(evaluateMath(l.qty) > 0) || !(paise(l.total) > 0))) throw new Error('Enter item, qty and rate (or total) on every line');
+        if (ls.some((l) => Math.abs(pct(l.com)) > 100)) throw new Error('Commission cannot exceed 100%');
+        const payload = { partyId: party, date, narration: narr || undefined, lines: ls.map((l) => ({ itemName: l.itemName.trim(), qty: evaluateMath(l.qty), unit: l.unit, ratePaise: paise(l.rate), grossPaise: paise(l.total), commissionPct: pct(l.com), deliveryPaise: paise(l.del) })) };
         for (const l of ls) if (!items.some((x) => x.name.toLowerCase() === l.itemName.trim().toLowerCase())) await repo.addItem({ name: l.itemName.trim(), unit: l.unit, ratePaise: paise(l.rate) });
         r = editId ? await repo.editBill(editId, payload) : kind === 'SALE' ? await repo.createSale(payload) : await repo.createPurchase(payload);
         for (const l of ls) await repo.setItemRate(l.itemName.trim(), paise(l.rate)); // remember last rate as item default
@@ -107,12 +113,12 @@ export default function Entry() {
   };
   const chip = (k: Kind, l: string) => <Chip key={k} label={l} on={kind === k} onPress={() => !editId && setKind(k)} />;
   const partyType = kind === 'PURCHASE' || kind === 'PAYMENT' ? 'SUPPLIER' : 'CUSTOMER';
-  const partyOpts = parties.filter((p) => !editId || true).sort((a, b) => (a.type === partyType ? -1 : 1) - (b.type === partyType ? -1 : 1)).map((p) => ({ id: p.id, title: p.name_hi ? `${p.name} (${p.name_hi})` : p.name, sub: `${p.type === 'CUSTOMER' ? 'Customer' : 'Supplier'}${p.phone ? ' · ' + p.phone : ''}`, right: formatINR(Math.abs(p.balance)) + (p.balance > 0 ? ' Dr' : p.balance < 0 ? ' Cr' : '') }));
+  const partyOpts = [...parties].sort((a, b) => (a.type === partyType ? -1 : 1) - (b.type === partyType ? -1 : 1)).map((p) => ({ id: p.id, title: p.name_hi ? `${p.name} (${p.name_hi})` : p.name, sub: `${p.type === 'CUSTOMER' ? 'Customer' : 'Supplier'}${p.phone ? ' · ' + p.phone : ''}`, right: formatINR(Math.abs(p.balance)) + (p.balance > 0 ? ' Dr' : p.balance < 0 ? ' Cr' : '') }));
   return (
     <Screen top><ScrollView contentContainerStyle={{ gap: 14, paddingBottom: 110 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
       <T size="xl" bold>{editId ? 'Edit entry' : t('entry')}</T>
       <ChipRow>{chip('SALE', 'Sale')}{chip('PURCHASE', 'Purchase')}{chip('RECEIPT', 'Receipt')}{chip('PAYMENT', 'Payment')}{chip('EXPENSE', 'Kharcha')}</ChipRow>
-      <DatePicker label="Date" value={date} onChange={setDate} />
+      <DatePicker label="Date" value={date} onChange={setDate} maxDate={today()} />
       {kind !== 'EXPENSE' && <>
         <Picker label={partyType === 'SUPPLIER' ? 'Supplier / Farmer' : 'Customer'} placeholder="Select party" value={party} options={partyOpts} onSelect={(o) => pickParty(o.id)} onAdd={(q) => router.push({ pathname: '/party-form', params: { type: partyType, name: q, back: '1' } } as any)} addLabel="+ New party" />
         {!!party && <Card style={{ gap: 2 }}><T size="sm" muted>Previous balance</T><Amount paise={prev} bold /></Card>}

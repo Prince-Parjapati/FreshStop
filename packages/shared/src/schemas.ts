@@ -1,12 +1,12 @@
 import { z } from 'zod';
 export const phone = z.string().trim().regex(/^[6-9]\d{9}$/, 'Enter valid 10-digit mobile');
 export const registerSchema = z.object({
-  fullName: z.string().trim().min(2).max(80),
-  shopName: z.string().trim().min(2).max(80),
+  fullName: z.string().trim().min(2, 'Enter your name').max(80),
+  shopName: z.string().trim().min(2, 'Enter your shop name').max(80),
   phone,
-  email: z.string().trim().email(),
-  password: z.string().min(8).max(72),
-  city: z.string().trim().min(2).max(60),
+  email: z.string().trim().email('Enter a valid email'),
+  password: z.string().min(8, 'At least 8 characters').max(72).regex(/[A-Za-z]/, 'Add at least one letter').regex(/\d/, 'Add at least one number'),
+  city: z.string().trim().min(2, 'Enter your city').max(60),
   language: z.enum(['en', 'hi']).default('hi'),
 });
 export type RegisterInput = z.infer<typeof registerSchema>;

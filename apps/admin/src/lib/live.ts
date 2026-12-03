@@ -11,8 +11,20 @@ export function useLive(tables: string[], keys: string[]) {
     return () => { supabase.removeChannel(ch); };
   }, [tables.join(','), keys.join(',')]);
 }
-export const trialOf = (u: { status: string; trial_ends_at?: string | null }) => {
-  if (u.status === 'ACTIVE') return { label: 'PAID', tone: 'badge-green', days: null as number | null };
+/** Latest valid expiry among a customer's licences (null = lifetime or none). */
+export const paidUntil = (lics?: { status: string; expires_at: string | null }[] | null): { lifetime: boolean; until: string | null } => {
+  const live = (lics ?? []).filter((l) => l.status === 'ACTIVE' && (!l.expires_at || new Date(l.expires_at) > new Date()));
+  if (live.some((l) => !l.expires_at)) return { lifetime: true, until: null };
+  const t = live.map((l) => new Date(l.expires_at!).getTime()); return { lifetime: false, until: t.length ? new Date(Math.max(...t)).toISOString() : null };
+};
+export const fmtDate = (v?: string | null) => (v ? new Date(v).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—');
+export const trialOf = (u: { status: string; trial_ends_at?: string | null }, lics?: { status: string; expires_at: string | null }[] | null) => {
+  if (u.status === 'ACTIVE') {
+    const p = paidUntil(lics); if (p.lifetime) return { label: 'PAID · lifetime', tone: 'badge-green', days: null as number | null };
+    if (p.until) { const d = Math.ceil((new Date(p.until).getTime() - Date.now()) / 86400000); return { label: `PAID · till ${fmtDate(p.until)}`, tone: d <= 14 ? 'badge-amber' : 'badge-green', days: d }; }
+    return { label: 'PAID', tone: 'badge-green', days: null as number | null };
+  }
+  if (u.status === 'EXPIRED') return { label: 'EXPIRED', tone: 'badge-red', days: 0 };
   if (u.status === 'BLOCKED') return { label: 'BLOCKED', tone: 'badge-red', days: null };
   if (!u.trial_ends_at) return { label: 'NOT STARTED', tone: 'badge-gray', days: null };
   const ms = new Date(u.trial_ends_at).getTime() - Date.now();

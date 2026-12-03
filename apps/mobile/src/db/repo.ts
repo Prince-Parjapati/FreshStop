@@ -1,4 +1,4 @@
-import { financialYear, voucherNo, saleNet, purchaseNet, commissionPaise, grossPaise, type PurchaseMode } from '@mandimart/shared';
+import { financialYear, voucherNo, saleNet, purchaseNet, commissionPaise, grossPaise, prevDayISO, type PurchaseMode } from '@mandimart/shared';
 import type { Db } from './types';
 
 export const uid = (): string => {
@@ -8,7 +8,10 @@ export const uid = (): string => {
   return t + r;
 };
 export type AccType = 'CUSTOMER' | 'SUPPLIER' | 'CASH' | 'BANK' | 'SALES' | 'PURCHASE' | 'COMMISSION' | 'DELIVERY' | 'EXPENSE' | 'OTHER';
-export interface BillLine { itemId?: string; itemName: string; qty: number; unit: string; ratePaise: number; commissionPct: number; deliveryPaise: number; }
+/** `grossPaise` is the exact line amount the user typed (Total field). When absent it is qty × rate. */
+export interface BillLine { itemId?: string; itemName: string; qty: number; unit: string; ratePaise: number; commissionPct: number; deliveryPaise: number; grossPaise?: number; }
+const MAX_PAISE = 1e12; // ₹10,000,000,000: far beyond any real bill, well inside exact-integer range
+const okMoney = (n: unknown) => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= MAX_PAISE;
 const SYSTEM: [string, AccType][] = [['Cash', 'CASH'], ['Bank', 'BANK'], ['Sales', 'SALES'], ['Purchases', 'PURCHASE'], ['Commission Income', 'COMMISSION'], ['Delivery Charges', 'DELIVERY'], ['General Expenses', 'EXPENSE']];
 
 export class Repo {
@@ -87,13 +90,24 @@ export class Repo {
     return voucherNo(type, fy.start.getFullYear(), r[0]!.value);
   }
 
-  private async post(t: { id: string; type: string; date: string; partyId?: string | null; narration?: string; total: number; prevBal?: number; mode?: string; refNo?: string; chequeDate?: string; chequeNo?: string; bankName?: string; cleared?: boolean; vno?: string },
+  private async post(t: { id: string; type: string; date: string; partyId?: string | null; narration?: string; total: number; prevBal?: number; mode?: string; refNo?: string; chequeDate?: string; chequeNo?: string; bankName?: string; cleared?: boolean; vno?: string; reuse?: boolean },
     lines: { account: string; dr?: number; cr?: number }[], bills: BillLine[] = [], calc: ReturnType<typeof calcLine>[] = []) {
     const dr = lines.reduce((s, l) => s + (l.dr ?? 0), 0), cr = lines.reduce((s, l) => s + (l.cr ?? 0), 0);
     if (dr !== cr) throw new Error(`Unbalanced entry: Dr ${dr} != Cr ${cr}`);
-    const vno = t.vno ?? (await this.nextVoucher(t.type, t.date));
-    await this.db.run('INSERT INTO transactions(id,type,voucher_no,date,party_id,narration,total_paise,prev_balance_paise,mode,ref_no,cheque_date,cheque_no,bank_name,cleared,updated_at,device_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-      [t.id, t.type, vno, t.date, t.partyId ?? null, t.narration ?? null, t.total, t.prevBal ?? null, t.mode ?? null, t.refNo ?? null, t.chequeDate ?? null, t.chequeNo ?? null, t.bankName ?? null, t.cleared === false ? 0 : 1, this.now(), this.deviceId]);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(t.date)) throw new Error('Invalid date');
+    let vno = t.vno;
+    if (t.reuse) {
+      // Edit in place: the row keeps its position (rowid), voucher number and creation order in the books.
+      const cur = (await this.db.all<{ voucher_no: string }>('SELECT voucher_no FROM transactions WHERE id=?', [t.id]))[0];
+      if (!cur) throw new Error('Entry not found');
+      vno = cur.voucher_no;
+      await this.db.run('UPDATE transactions SET date=?,party_id=?,narration=?,total_paise=?,prev_balance_paise=?,mode=?,ref_no=?,cheque_date=?,cheque_no=?,bank_name=?,cleared=?,updated_at=?,device_id=? WHERE id=?',
+        [t.date, t.partyId ?? null, t.narration ?? null, t.total, t.prevBal ?? null, t.mode ?? null, t.refNo ?? null, t.chequeDate ?? null, t.chequeNo ?? null, t.bankName ?? null, t.cleared === false ? 0 : 1, this.now(), this.deviceId, t.id]);
+    } else {
+      vno = vno ?? (await this.nextVoucher(t.type, t.date));
+      await this.db.run('INSERT INTO transactions(id,type,voucher_no,date,party_id,narration,total_paise,prev_balance_paise,mode,ref_no,cheque_date,cheque_no,bank_name,cleared,updated_at,device_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        [t.id, t.type, vno, t.date, t.partyId ?? null, t.narration ?? null, t.total, t.prevBal ?? null, t.mode ?? null, t.refNo ?? null, t.chequeDate ?? null, t.chequeNo ?? null, t.bankName ?? null, t.cleared === false ? 0 : 1, this.now(), this.deviceId]);
+    }
     for (const l of lines) if ((l.dr ?? 0) || (l.cr ?? 0))
       await this.db.run('INSERT INTO transaction_lines(id,txn_id,account_id,debit_paise,credit_paise) VALUES (?,?,?,?,?)', [uid(), t.id, l.account, l.dr ?? 0, l.cr ?? 0]);
     for (let i = 0; i < bills.length; i++) {
@@ -101,7 +115,7 @@ export class Repo {
       await this.db.run('INSERT INTO bill_items(id,txn_id,item_id,item_name,qty,unit,rate_paise,gross_paise,commission_pct,commission_paise,delivery_paise,net_paise) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
         [uid(), t.id, b.itemId ?? null, b.itemName, b.qty, b.unit, b.ratePaise, c.gross, b.commissionPct, c.commission, b.deliveryPaise, c.net]);
     }
-    return { id: t.id, voucherNo: vno };
+    return { id: t.id, voucherNo: vno! };
   }
 
   /** SALE: Dr party(net) / Cr Sales(gross) / Cr Commission / Cr Delivery */
@@ -118,28 +132,28 @@ export class Repo {
     if (!old || (old.type !== 'SALE' && old.type !== 'PURCHASE')) throw new Error('Not an editable bill');
     return this.atomic(async () => {
       await this.db.run('DELETE FROM transaction_lines WHERE txn_id=?', [txnId]); await this.db.run('DELETE FROM bill_items WHERE txn_id=?', [txnId]);
-      const vno = (await this.db.all<{ voucher_no: string }>('SELECT voucher_no FROM transactions WHERE id=?', [txnId]))[0]!.voucher_no;
-      await this.db.run('DELETE FROM transactions WHERE id=?', [txnId]);
-      const r = await this.createBill(old.type, p, txnId, vno);
-      return r;
+      return this.createBill(old.type, p, txnId);
     });
   }
   async editCashVoucher(txnId: string, p: { partyId: string; date: string; amountPaise: number; mode: 'CASH' | 'BANK' | 'CHEQUE' | 'UPI' | 'NEFT'; refNo?: string; chequeDate?: string; chequeNo?: string; bankName?: string; narration?: string }) {
     const old = (await this.db.all<any>('SELECT type FROM transactions WHERE id=? AND deleted_at IS NULL', [txnId]))[0];
     if (!old || (old.type !== 'RECEIPT' && old.type !== 'PAYMENT')) throw new Error('Not an editable voucher');
     return this.atomic(async () => {
-      const vno = (await this.db.all<{ voucher_no: string }>('SELECT voucher_no FROM transactions WHERE id=?', [txnId]))[0]!.voucher_no;
-      await this.db.run('DELETE FROM transactions WHERE id=?', [txnId]); // lines cascade
-      return this.createCashVoucher({ kind: old.type, ...p }, txnId, vno);
+      await this.db.run('DELETE FROM transaction_lines WHERE txn_id=?', [txnId]);
+      return this.createCashVoucher({ kind: old.type, ...p }, txnId);
     });
   }
-  private async createBill(type: 'SALE' | 'PURCHASE', p: { partyId: string; date: string; lines: BillLine[]; narration?: string }, reuseId?: string, reuseVno?: string) {
+  private async createBill(type: 'SALE' | 'PURCHASE', p: { partyId: string; date: string; lines: BillLine[]; narration?: string }, reuseId?: string) {
+    if (!p.partyId) throw new Error('Select a party');
     if (!p.lines.length) throw new Error('No items');
-    if (p.lines.some((l) => !(l.qty > 0) || l.ratePaise < 0)) throw new Error('Invalid qty or rate');
+    if (p.lines.some((l) => !okMoney(l.qty) || !okMoney(l.ratePaise) || !okMoney(l.deliveryPaise) || !okMoney(l.commissionPct) || (l.grossPaise !== undefined && !okMoney(l.grossPaise)))) throw new Error('Invalid amount');
+    if (p.lines.some((l) => !(l.qty > 0) || l.ratePaise < 0 || (l.grossPaise !== undefined && l.grossPaise < 0))) throw new Error('Invalid qty or rate');
+    if (p.lines.some((l) => Math.abs(l.commissionPct) > 100)) throw new Error('Commission cannot exceed 100%');
     const mode = ((await this.company())?.purchase_mode ?? 'ADD') as PurchaseMode;
     const calc = p.lines.map((l) => calcLine(type, l, mode));
     const gross = calc.reduce((s, c) => s + c.gross, 0), com = calc.reduce((s, c) => s + c.commission, 0);
     const del = p.lines.reduce((s, l) => s + l.deliveryPaise, 0), net = calc.reduce((s, c) => s + c.net, 0);
+    if (!(net > 0)) throw new Error('Bill total must be greater than zero');
     return this.atomic(async () => {
       const prev = await this.balance(p.partyId);
       const id = reuseId ?? uid();
@@ -150,21 +164,24 @@ export class Repo {
           ? [{ account: await this.sys('PURCHASE'), dr: net }, { account: p.partyId, cr: net }]
           // Patti mode: supplier is paid gross less our commission and hamali
           : [{ account: await this.sys('PURCHASE'), dr: gross }, { account: p.partyId, cr: net }, { account: await this.sys('COMMISSION'), cr: com }, { account: await this.sys('DELIVERY'), cr: del }];
-      return this.post({ id, type, date: p.date, partyId: p.partyId, narration: p.narration, total: net, prevBal: prev, vno: reuseVno }, lines, p.lines, calc);
+      return this.post({ id, type, date: p.date, partyId: p.partyId, narration: p.narration, total: net, prevBal: prev, reuse: !!reuseId }, lines, p.lines, calc);
     });
   }
   /** RECEIPT: Dr Cash/Bank / Cr party. PAYMENT: Dr party / Cr Cash/Bank. */
-  async createCashVoucher(p: { kind: 'RECEIPT' | 'PAYMENT'; partyId: string; date: string; amountPaise: number; mode: 'CASH' | 'BANK' | 'CHEQUE' | 'UPI' | 'NEFT'; refNo?: string; chequeDate?: string; chequeNo?: string; bankName?: string; cleared?: boolean; narration?: string }, reuseId?: string, reuseVno?: string) {
-    if (p.amountPaise <= 0) throw new Error('Amount must be positive');
+  async createCashVoucher(p: { kind: 'RECEIPT' | 'PAYMENT'; partyId: string; date: string; amountPaise: number; mode: 'CASH' | 'BANK' | 'CHEQUE' | 'UPI' | 'NEFT'; refNo?: string; chequeDate?: string; chequeNo?: string; bankName?: string; cleared?: boolean; narration?: string }, reuseId?: string) {
+    if (!p.partyId) throw new Error('Select a party');
+    if (!okMoney(p.amountPaise) || p.amountPaise <= 0) throw new Error('Amount must be positive');
+    if (!['CASH', 'BANK', 'CHEQUE', 'UPI', 'NEFT'].includes(p.mode)) throw new Error('Invalid payment mode');
     return this.atomic(async () => {
       const prev = await this.balance(p.partyId);
       const cash = await this.sys(p.mode === 'CASH' ? 'CASH' : 'BANK');
       const lines = p.kind === 'RECEIPT' ? [{ account: cash, dr: p.amountPaise }, { account: p.partyId, cr: p.amountPaise }] : [{ account: p.partyId, dr: p.amountPaise }, { account: cash, cr: p.amountPaise }];
-      return this.post({ id: reuseId ?? uid(), type: p.kind, date: p.date, partyId: p.partyId, total: p.amountPaise, prevBal: prev, mode: p.mode, refNo: p.refNo, chequeDate: p.chequeDate, chequeNo: p.chequeNo, bankName: p.bankName, cleared: p.cleared, narration: p.narration, vno: reuseVno }, lines);
+      return this.post({ id: reuseId ?? uid(), type: p.kind, date: p.date, partyId: p.partyId, total: p.amountPaise, prevBal: prev, mode: p.mode, refNo: p.refNo, chequeDate: p.chequeDate, chequeNo: p.chequeNo, bankName: p.bankName, cleared: p.cleared, narration: p.narration, reuse: !!reuseId }, lines);
     });
   }
   /** Kharcha: Dr Expense / Cr Cash. */
   async createExpense(p: { date: string; amountPaise: number; category: string; mode?: 'CASH' | 'BANK' }) {
+    if (!okMoney(p.amountPaise) || p.amountPaise <= 0) throw new Error('Amount must be positive');
     return this.atomic(async () => this.post({ id: uid(), type: 'EXPENSE', date: p.date, total: p.amountPaise, narration: p.category, mode: p.mode ?? 'CASH' },
       [{ account: await this.sys('EXPENSE'), dr: p.amountPaise }, { account: await this.sys(p.mode === 'BANK' ? 'BANK' : 'CASH'), cr: p.amountPaise }]));
   }
@@ -187,6 +204,15 @@ export class Repo {
     const sq = (opts.search ?? '').trim(); if (sq) { w.push('(t.voucher_no LIKE ? OR a.name LIKE ? OR a.name_hi LIKE ?)'); p.push(`%${sq}%`, `%${sq}%`, `%${sq}%`); }
     if (opts.partyId) { w.push('t.party_id=?'); p.push(opts.partyId); }
     return this.db.all<any>(`SELECT t.*, a.name party_name, a.name_hi party_name_hi, a.phone party_phone FROM transactions t LEFT JOIN accounts a ON a.id=t.party_id WHERE ${w.join(' AND ')} ORDER BY t.date DESC, t.rowid DESC LIMIT ? OFFSET ?`, [...p, opts.limit ?? 50, opts.offset ?? 0]);
+  }
+
+  /** Entry count and total for a filter (not limited to the loaded page). */
+  async transactionSummary(opts: { type?: string; search?: string } = {}) {
+    const w: string[] = ['t.deleted_at IS NULL']; const p: unknown[] = [];
+    if (opts.type) { w.push('t.type=?'); p.push(opts.type); }
+    const sq = (opts.search ?? '').trim(); if (sq) { w.push('(t.voucher_no LIKE ? OR a.name LIKE ? OR a.name_hi LIKE ?)'); p.push(`%${sq}%`, `%${sq}%`, `%${sq}%`); }
+    const r = (await this.db.all<{ n: number; s: number }>(`SELECT COUNT(*) n, COALESCE(SUM(t.total_paise),0) s FROM transactions t LEFT JOIN accounts a ON a.id=t.party_id WHERE ${w.join(' AND ')}`, p))[0]!;
+    return { count: r.n, total: r.s };
   }
 
   async getTransaction(id: string) {
@@ -243,16 +269,26 @@ export class Repo {
     return { app: 'mandi-khata', version: 1, exportedAt: this.now(), data: out };
   }
   async importAll(dump: { app?: string; version?: number; data?: Record<string, any[]> }) {
-    if (dump.app !== 'mandi-khata' || !dump.data) throw new Error('Not a Mandi Khata backup');
+    if (dump.app !== 'mandi-khata' || !dump.data || typeof dump.data !== 'object') throw new Error('Not a Mandi Khata backup');
+    if (!Array.isArray(dump.data.accounts) || !Array.isArray(dump.data.transactions)) throw new Error('Backup is incomplete');
     const data = dump.data;
     await this.db.tx(async () => {
+      // only copy columns that exist in this app version, so a backup from an older or newer build still restores
+      const cols = new Map<string, Set<string>>();
+      for (const t of Repo.TABLES) cols.set(t, new Set((await this.db.all<{ name: string }>(`PRAGMA table_info(${t})`)).map((c) => c.name)));
       for (const t of [...Repo.TABLES].reverse()) await this.db.run(`DELETE FROM ${t}`);
-      for (const t of Repo.TABLES) for (const row of data[t] ?? []) {
-        const keys = Object.keys(row);
-        if (!keys.every((k) => /^\w+$/.test(k))) throw new Error('Corrupt backup');
-        await this.db.run(`INSERT INTO ${t}(${keys.join(',')}) VALUES (${keys.map(() => '?').join(',')})`, keys.map((k) => row[k]));
+      for (const t of Repo.TABLES) {
+        if (!Array.isArray(data[t] ?? [])) throw new Error('Corrupt backup');
+        for (const row of data[t] ?? []) {
+          const keys = Object.keys(row).filter((k) => cols.get(t)!.has(k));
+          if (!keys.length) continue;
+          await this.db.run(`INSERT INTO ${t}(${keys.join(',')}) VALUES (${keys.map(() => '?').join(',')})`, keys.map((k) => row[k]));
+        }
       }
+      const bad = await this.db.all('SELECT txn_id FROM v_balanced WHERE diff<>0 LIMIT 1');
+      if (bad.length) throw new Error('Backup failed the books-balance check; nothing was restored');
     });
+    await this.seedSystemAccounts();
   }
 
 
@@ -269,7 +305,7 @@ export class Repo {
   /** Stock = purchased − sold − wasted, per item+unit (all-time, non-deleted). */
   async stock() {
     const rows = await this.db.all<{ item_name: string; unit: string; bought: number; sold: number; wasted: number; stock: number }>(`
-      WITH k AS (SELECT item_name, unit FROM bill_items UNION SELECT item_name, unit FROM wastage WHERE deleted_at IS NULL)
+      WITH k AS (SELECT b.item_name, b.unit FROM bill_items b JOIN transactions t ON t.id=b.txn_id WHERE t.deleted_at IS NULL AND t.type IN ('SALE','PURCHASE') UNION SELECT item_name, unit FROM wastage WHERE deleted_at IS NULL)
       SELECT k.item_name, k.unit,
         COALESCE((SELECT SUM(b.qty) FROM bill_items b JOIN transactions t ON t.id=b.txn_id WHERE t.type='PURCHASE' AND t.deleted_at IS NULL AND b.item_name=k.item_name AND b.unit=k.unit),0) bought,
         COALESCE((SELECT SUM(b.qty) FROM bill_items b JOIN transactions t ON t.id=b.txn_id WHERE t.type='SALE' AND t.deleted_at IS NULL AND b.item_name=k.item_name AND b.unit=k.unit),0) sold,
@@ -298,43 +334,54 @@ export class Repo {
 
   async dashboard(today: string) {
     const sum = async (type: string, d?: string) => (await this.db.all<{ s: number }>(`SELECT COALESCE(SUM(total_paise),0) s FROM transactions WHERE type=? AND deleted_at IS NULL ${d ? 'AND date=?' : ''}`, d ? [type, d] : [type]))[0]!.s;
-    const byType = async (t: AccType) => (await this.db.all<{ b: number }>('SELECT COALESCE(SUM(id_bal),0) b FROM (SELECT a.opening_paise + COALESCE((SELECT SUM(l.debit_paise-l.credit_paise) FROM transaction_lines l JOIN transactions x ON x.id=l.txn_id WHERE l.account_id=a.id AND x.deleted_at IS NULL),0) id_bal FROM accounts a WHERE a.type=? AND a.deleted_at IS NULL)', [t]))[0]!.b;
-    const cash = await byType('CASH'), bank = await byType('BANK');
-    const cust = await this.db.all<{ b: number }>('SELECT a.opening_paise + COALESCE((SELECT SUM(l.debit_paise-l.credit_paise) FROM transaction_lines l JOIN transactions x ON x.id=l.txn_id WHERE l.account_id=a.id AND x.deleted_at IS NULL),0) b FROM accounts a WHERE a.type=\'CUSTOMER\' AND a.deleted_at IS NULL');
-    const sup = await this.db.all<{ b: number }>('SELECT a.opening_paise + COALESCE((SELECT SUM(l.debit_paise-l.credit_paise) FROM transaction_lines l JOIN transactions x ON x.id=l.txn_id WHERE l.account_id=a.id AND x.deleted_at IS NULL),0) b FROM accounts a WHERE a.type=\'SUPPLIER\' AND a.deleted_at IS NULL');
+    const bal = await this.db.all<{ type: string; b: number }>(`SELECT a.type, a.opening_paise + COALESCE((SELECT SUM(l.debit_paise-l.credit_paise) FROM transaction_lines l JOIN transactions x ON x.id=l.txn_id WHERE l.account_id=a.id AND x.deleted_at IS NULL),0) b FROM accounts a WHERE a.type IN ('CUSTOMER','SUPPLIER','CASH','BANK') AND a.deleted_at IS NULL`);
+    const parties = bal.filter((r) => r.type === 'CUSTOMER' || r.type === 'SUPPLIER');
     return {
       todaySales: await sum('SALE', today), todayReceipts: await sum('RECEIPT', today), todayPayments: await sum('PAYMENT', today), todayPurchases: await sum('PURCHASE', today),
-      receivables: cust.reduce((s, r) => s + Math.max(r.b, 0), 0) + sup.reduce((s, r) => s + Math.max(r.b, 0), 0),
-      payables: sup.reduce((s, r) => s + Math.max(-r.b, 0), 0) + cust.reduce((s, r) => s + Math.max(-r.b, 0), 0),
-      cashBalance: cash + bank,
+      receivables: parties.reduce((s, r) => s + Math.max(r.b, 0), 0),
+      payables: parties.reduce((s, r) => s + Math.max(-r.b, 0), 0),
+      cashBalance: bal.filter((r) => r.type === 'CASH' || r.type === 'BANK').reduce((s, r) => s + r.b, 0),
+      cash: bal.filter((r) => r.type === 'CASH').reduce((s, r) => s + r.b, 0),
+      bank: bal.filter((r) => r.type === 'BANK').reduce((s, r) => s + r.b, 0),
     };
   }
 
   /**
    * Outstanding with aging buckets via FIFO (payments clear the oldest bills first).
-   * CUSTOMER => receivables (debit bills), SUPPLIER => payables (credit bills).
+   * 'CUSTOMER' = the RECEIVABLE side (parties with a debit balance), 'SUPPLIER' = the PAYABLE side (credit balance).
+   * Both sides look at every customer and supplier, so the totals always agree with the Home dashboard
+   * (a farmer you have paid in advance is a receivable; a customer who overpaid is a payable).
+   * One query for all lines instead of one per party, so it stays fast with thousands of parties.
    */
   async outstanding(asOf: string, kind: 'CUSTOMER' | 'SUPPLIER' = 'CUSTOMER', search?: string) {
     const sign = kind === 'CUSTOMER' ? 1 : -1;
-    const q = (search ?? '').trim();
-    const parties = await this.db.all<{ id: string; name: string; name_hi: string | null; opening_paise: number; phone: string | null }>(
-      `SELECT id,name,name_hi,opening_paise,phone FROM accounts WHERE type=? AND deleted_at IS NULL ${q ? 'AND (name LIKE ? OR name_hi LIKE ? OR phone LIKE ?)' : ''}`, q ? [kind, `%${q}%`, `%${q}%`, `%${q}%`] : [kind]);
+    const q = (search ?? '').trim().toLowerCase();
+    const parties = (await this.db.all<{ id: string; name: string; name_hi: string | null; opening_paise: number; phone: string | null }>(
+      "SELECT id,name,name_hi,opening_paise,phone FROM accounts WHERE type IN ('CUSTOMER','SUPPLIER') AND deleted_at IS NULL"))
+      .filter((p) => !q || p.name.toLowerCase().includes(q) || (p.name_hi ?? '').toLowerCase().includes(q) || (p.phone ?? '').includes(q));
+    if (!parties.length) return [];
+    const lines = await this.db.all<{ id: string; date: string; dr: number; cr: number }>(
+      `SELECT l.account_id id, t.date, l.debit_paise dr, l.credit_paise cr FROM transaction_lines l
+         JOIN transactions t ON t.id=l.txn_id JOIN accounts a ON a.id=l.account_id
+        WHERE a.type IN ('CUSTOMER','SUPPLIER') AND a.deleted_at IS NULL AND t.deleted_at IS NULL AND t.date<=?
+        ORDER BY l.account_id, t.date, t.rowid`, [asOf]);
+    const byParty = new Map<string, { date: string; dr: number; cr: number }[]>();
+    for (const r of lines) { const a = byParty.get(r.id); if (a) a.push(r); else byParty.set(r.id, [r]); }
+    const asOfMs = Date.parse(asOf);
     const out = [];
     for (const p of parties) {
-      const rows = await this.db.all<{ date: string; dr: number; cr: number }>(
-        `SELECT t.date, l.debit_paise dr, l.credit_paise cr FROM transaction_lines l JOIN transactions t ON t.id=l.txn_id WHERE l.account_id=? AND t.deleted_at IS NULL AND t.date<=? ORDER BY t.date, t.rowid`, [p.id, asOf]);
       const bills: { date: string; amt: number }[] = [];
       const open = sign * p.opening_paise;
       if (open > 0) bills.push({ date: '0000-00-00', amt: open });
       let credit = open < 0 ? -open : 0;
-      for (const r of rows) { const net = sign * (r.dr - r.cr); if (net > 0) bills.push({ date: r.date, amt: net }); else credit += -net; }
+      for (const r of byParty.get(p.id) ?? []) { const net = sign * (r.dr - r.cr); if (net > 0) bills.push({ date: r.date, amt: net }); else credit += -net; }
       for (const b of bills) { const use = Math.min(b.amt, credit); b.amt -= use; credit -= use; }
       const bk = { b0_30: 0, b31_60: 0, b61_90: 0, b90p: 0 };
       let oldest: string | null = null;
       for (const b of bills) {
         if (b.amt <= 0) continue;
         if (!oldest && b.date !== '0000-00-00') oldest = b.date;
-        const age = b.date === '0000-00-00' ? 9999 : Math.floor((Date.parse(asOf) - Date.parse(b.date)) / 86400000);
+        const age = b.date === '0000-00-00' ? 9999 : Math.floor((asOfMs - Date.parse(b.date)) / 86400000);
         if (age <= 30) bk.b0_30 += b.amt; else if (age <= 60) bk.b31_60 += b.amt; else if (age <= 90) bk.b61_90 += b.amt; else bk.b90p += b.amt;
       }
       const total = bk.b0_30 + bk.b31_60 + bk.b61_90 + bk.b90p;
@@ -345,12 +392,12 @@ export class Repo {
 }
 
 function calcLine(type: 'SALE' | 'PURCHASE', l: BillLine, mode: PurchaseMode = 'ADD') {
-  const gross = grossPaise(l.qty, l.ratePaise);
+  const gross = l.grossPaise ?? grossPaise(l.qty, l.ratePaise);
   const commission = commissionPaise(gross, l.commissionPct);
   const b = { gross, commissionPct: l.commissionPct, delivery: l.deliveryPaise };
   return { gross, commission, net: type === 'SALE' ? saleNet(b) : purchaseNet(b, mode) };
 }
-function prevDay(d: string) { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() - 1); return x.toISOString().slice(0, 10); }
+const prevDay = prevDayISO;
 
 export interface AccountInput { name: string; nameHi?: string; type: 'CUSTOMER' | 'SUPPLIER'; phone?: string; address?: string; city?: string; gstin?: string; pan?: string; bankName?: string; bankAccountNo?: string; bankIfsc?: string; openingPaise?: number; commissionPct?: number; creditDays?: number; creditLimitPaise?: number; }
 export interface ItemInput { name: string; nameHi?: string; unit?: string; ratePaise?: number; hsn?: string; gstRate?: number; category?: string; }

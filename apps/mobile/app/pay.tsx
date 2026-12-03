@@ -4,17 +4,18 @@ import { Linking, View } from 'react-native';
 import { formatINR, paymentSubmitSchema } from '@mandimart/shared';
 import { supabase } from '../src/lib/supabase';
 import { useRouter } from 'expo-router';
-import { checkLicence, trialInfo } from '../src/lib/licence';
+import { checkLicence, hasClaims, trialInfo } from '../src/lib/licence';
 import { useApp } from '../src/lib/store';
 import { Banner, Button, Card, Field, Screen, T } from '../src/ui/kit';
 
 export default function Pay() {
   const setGate = useApp((s) => s.setGate); const gate = useApp((s) => s.gate); const router = useRouter(); const trial = trialInfo(gate);
-  const live = (gate as any)?.kind === 'OK' || (gate as any)?.kind === 'WARN';
-  const lapsed = (gate as any)?.kind === 'EXPIRED' && (gate as any)?.claims?.status !== 'TRIAL';
+  const claims = hasClaims(gate) ? gate.claims : null;
+  const live = hasClaims(gate) && (gate.kind === 'OK' || gate.kind === 'WARN');
+  const lapsed = hasClaims(gate) && gate.kind === 'EXPIRED' && claims?.status !== 'TRIAL';
   const ended = !trial && !live;
-  const paid = live && (gate as any)?.claims?.status === 'ACTIVE';
-  const expMs: number | null = paid ? ((gate as any)?.claims?.exp ?? null) && (gate as any).claims.exp * 1000 : null;
+  const paid = live && claims?.status === 'ACTIVE';
+  const expMs: number | null = paid && claims?.exp ? claims.exp * 1000 : null;
   const daysToExpiry = expMs ? Math.ceil((expMs - Date.now()) / 86400000) : null;
   const lastSeen = useRef<string | undefined>(undefined);
   const [st, setSt] = useState<{ profile?: any; plan?: any; settings: Record<string, any>; last?: any }>({ settings: {} });
@@ -22,7 +23,7 @@ export default function Pay() {
   const [utr, setUtr] = useState(''); const [payer, setPayer] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    const { data: u } = await supabase.auth.getUser();
+    const { data: u } = await supabase.auth.getUser(); if (!u.user) return;
     const [p, pl, s, last] = await Promise.all([
       supabase.from('profiles').select('*').eq('id', u.user!.id).single(),
       supabase.from('plans').select('*').eq('is_active', true).limit(1).maybeSingle(),

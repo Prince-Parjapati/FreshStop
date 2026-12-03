@@ -171,4 +171,39 @@ describe('ledger', () => {
     expect((await repo.getItem(iid)).default_rate_paise).toBe(1800);
     expect((await repo.listItems('tom')).length).toBe(1);
   });
+
+  it('exact typed total is kept as gross (no rate*qty rounding drift)', async () => {
+    // 3 kg @ 33.33 typed as total 100.00 => gross must be exactly 10000, not 9999
+    const r = await repo.createSale({ partyId: cust, date: '2026-04-10', lines: [{ itemName: 'Aloo', qty: 3, unit: 'KG', ratePaise: 3333, grossPaise: 10000, commissionPct: 0, deliveryPaise: 0 }] });
+    expect((await repo.billItems(r.id))[0].gross_paise).toBe(10000);
+    expect(await repo.balance(cust)).toBe(50000 + 10000);
+  });
+  it('editing in place keeps the same transaction row and voucher number', async () => {
+    const r = await repo.createSale({ partyId: cust, date: '2026-04-10', lines: [line] });
+    const before = (await repo.transactions())[0];
+    const e = await repo.editBill(r.id, { partyId: cust, date: '2026-04-11', lines: [{ ...line, qty: 10 }] });
+    const after = await repo.transactions();
+    expect(after.length).toBe(1);
+    expect(e.id).toBe(r.id);
+    expect(after[0].voucher_no).toBe(before.voucher_no);
+    expect(after[0].date).toBe('2026-04-11');
+  });
+  it('outstanding supports both sides (receivable and payable)', async () => {
+    await repo.createPurchase({ partyId: sup, date: '2026-04-10', lines: [line], mode: 'ADD' } as any);
+    const pay = await repo.outstanding('2026-04-30', 'SUPPLIER');
+    expect(pay.length).toBe(1); expect(pay[0].total).toBeGreaterThan(0);
+    const rec = await repo.outstanding('2026-04-30', 'CUSTOMER');
+    expect(rec.some((x: any) => x.partyId === cust)).toBe(true);
+    expect(rec.some((x: any) => x.partyId === sup)).toBe(false);
+  });
+  it('importAll rejects foreign or unbalanced files and leaves data intact', async () => {
+    await expect(repo.importAll({ app: 'something-else', accounts: [], transactions: [] } as any)).rejects.toThrow();
+    await expect(repo.importAll({} as any)).rejects.toThrow();
+    expect(await repo.balance(cust)).toBe(50000);
+  });
+  it('transactionSummary counts all matching rows, not just a page', async () => {
+    for (let i = 0; i < 3; i++) await repo.createSale({ partyId: cust, date: '2026-04-10', lines: [line] });
+    const sm = await repo.transactionSummary({ type: 'SALE' });
+    expect(sm.count).toBe(3); expect(sm.total).toBeGreaterThan(0);
+  });
 });

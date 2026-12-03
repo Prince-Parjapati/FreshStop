@@ -4,7 +4,9 @@ import { View } from 'react-native';
 import { Stack, useFocusEffect } from 'expo-router';
 import { supabase } from '../src/lib/supabase';
 import { Banner, Button, Card, Field, Screen, T } from '../src/ui/kit';
+import { useTheme } from '../src/ui/theme';
 export default function Support() {
+  const { c } = useTheme();
   const [tickets, setTickets] = useState<any[]>([]); const [open, setOpen] = useState<string | null>(null); const [thread, setThread] = useState<any[]>([]);
   const [subject, setSubject] = useState(''); const [body, setBody] = useState(''); const [reply, setReply] = useState(''); const [err, setErr] = useState('');
   const load = useCallback(async () => { const { data } = await supabase.from('support_tickets').select('*').order('created_at', { ascending: false }).limit(30); setTickets(data ?? []); }, []);
@@ -24,7 +26,7 @@ export default function Support() {
     <Screen style={{ paddingTop: 40 }}><Stack.Screen options={{ headerShown: true, title: 'Help & Tickets' }} /><ScrollView contentContainerStyle={{ gap: 10 }} keyboardShouldPersistTaps="handled">
       {open ? <>
         <Button kind="ghost" label="← All tickets" onPress={() => { setOpen(null); load(); }} />
-        {thread.map((m) => <Card key={m.id} style={{ backgroundColor: m.profiles?.role === 'admin' ? '#DCFCE7' : undefined }}><T size="xs" muted>{m.profiles?.role === 'admin' ? 'Support' : 'You'} · {new Date(m.created_at).toLocaleString()}</T><T>{m.body}</T></Card>)}
+        {thread.map((m) => <Card key={m.id} style={{ backgroundColor: m.profiles?.role === 'admin' ? c.accentSoft : undefined }}><T size="xs" muted>{m.profiles?.role === 'admin' ? 'Support' : 'You'} · {new Date(m.created_at).toLocaleString()}</T><T>{m.body}</T></Card>)}
         <Field label="Reply" value={reply} onChangeText={setReply} multiline /><Button label="Send" onPress={send} />
       </> : <>
         <Card style={{ gap: 8 }}><T bold>New ticket</T><Field label="Subject" value={subject} onChangeText={setSubject} /><Field label="Message" value={body} onChangeText={setBody} multiline />{!!err && <Banner tone="error" text={err} />}<Button label="Submit" onPress={create} /></Card>

@@ -9,10 +9,10 @@ export default function Support() {
   const close = useMutation({ mutationFn: async (t: any) => { await supabase.from('support_tickets').update({ status: t.status === 'open' ? 'closed' : 'open' }).eq('id', t.id); }, onSuccess: () => qc.invalidateQueries({ queryKey: ['tickets'] }) });
   return (
     <div className="grid gap-4 lg:grid-cols-2"><div className="space-y-3"><h2 className="text-2xl font-bold">Support</h2>
-      {!tickets.length && <p className="card text-slate-500">No tickets.</p>}
-      {tickets.map((t: any) => <div key={t.id} className={`card cursor-pointer ${open?.id === t.id ? 'ring-2 ring-brand' : ''}`} onClick={() => setOpen(t)}><b>{t.subject}</b> <span className="text-xs text-slate-500">({t.status})</span><p className="text-sm text-slate-500">{t.profiles?.shop_name} · {t.profiles?.phone}</p></div>)}</div>
+      {!tickets.length && <p className="card text-stone-500">No tickets.</p>}
+      {tickets.map((t: any) => <div key={t.id} className={`card cursor-pointer ${open?.id === t.id ? 'ring-2 ring-brand' : ''}`} onClick={() => setOpen(t)}><b>{t.subject}</b> <span className="text-xs text-stone-500">({t.status})</span><p className="text-sm text-stone-500">{t.profiles?.shop_name} · {t.profiles?.phone}</p></div>)}</div>
       <div className="space-y-3">{open && <><div className="flex items-center justify-between"><h3 className="font-semibold">{open.subject}</h3><button className="btn-ghost" onClick={() => close.mutate(open)}>{open.status === 'open' ? 'Close ticket' : 'Reopen'}</button></div>
-        {thread.map((m: any) => <div key={m.id} className="card text-sm"><p className="text-xs text-slate-500">{new Date(m.created_at).toLocaleString()}</p>{m.body}</div>)}
+        {thread.map((m: any) => <div key={m.id} className="card text-sm"><p className="text-xs text-stone-500">{new Date(m.created_at).toLocaleString()}</p>{m.body}</div>)}
         <textarea className="input py-2" placeholder="Reply…" value={reply} onChange={(e) => setReply(e.target.value)} /><button className="btn-primary" disabled={!reply.trim()} onClick={() => send.mutate()}>Send reply</button></>}</div></div>
   );
 }

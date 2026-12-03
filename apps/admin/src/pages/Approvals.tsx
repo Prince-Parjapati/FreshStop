@@ -21,25 +21,25 @@ export default function Approvals() {
   const proof = async (path: string) => { const { data } = await supabase.storage.from('proofs').createSignedUrl(path, 60); if (data) window.open(data.signedUrl, '_blank'); };
   const dupUtr = new Set(data.map((r) => r.utr.toUpperCase()).filter((u, i, a) => a.indexOf(u) !== i));
   if (isLoading) return <p>Loading…</p>;
-  if (loadErr) return <p role="alert" className="card text-red-600">Could not load approvals: {(loadErr as Error).message}</p>;
+  if (loadErr) return <p role="alert" className="card text-claret-600">Could not load approvals: {(loadErr as Error).message}</p>;
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-2xl font-bold">Approval queue ({data.length})</h2>
         <button className="btn-primary" disabled={!sel.size || approve.isPending} onClick={() => approve.mutate([...sel])}>Approve selected ({sel.size})</button></div>
-      {(approve.error || reject.error) && <p role="alert" className="text-red-600">{String((approve.error || reject.error) as Error)}</p>}
-      {!data.length && <p className="card text-center text-slate-500">No pending payments — you're all caught up.</p>}
+      {(approve.error || reject.error) && <p role="alert" className="text-claret-600">{String((approve.error || reject.error) as Error)}</p>}
+      {!data.length && <p className="card text-center text-stone-500">No pending payments — you're all caught up.</p>}
       {data.map((r) => {
         const mismatch = r.plans?.price_paise && r.plans.price_paise !== r.amount_paise;
         const wa = `https://wa.me/91${String(r.profiles?.phone ?? '').replace(/\D/g, '').slice(-10)}?text=${encodeURIComponent('Your Mandi Khata yearly subscription is active. Please open the app.')}`;
         return (
           <div key={r.id} className="card flex flex-wrap items-start gap-4">
-            <Initials name={r.profiles?.shop_name} /><input type="checkbox" className="mt-3 h-5 w-5 accent-[#0B6E4F]" aria-label="Select" checked={sel.has(r.id)} onChange={(e) => { const n = new Set(sel); e.target.checked ? n.add(r.id) : n.delete(r.id); setSel(n); }} />
+            <Initials name={r.profiles?.shop_name} /><input type="checkbox" className="mt-3 h-5 w-5 accent-[#8A6A2F]" aria-label="Select" checked={sel.has(r.id)} onChange={(e) => { const n = new Set(sel); e.target.checked ? n.add(r.id) : n.delete(r.id); setSel(n); }} />
             <div className="min-w-0 flex-1 text-sm">
-              <p className="font-semibold">{r.profiles?.shop_name} <span className="font-normal text-slate-500">· {r.profiles?.full_name} · {r.profiles?.user_code}</span></p>
+              <p className="font-semibold">{r.profiles?.shop_name} <span className="font-normal text-stone-500">· {r.profiles?.full_name} · {r.profiles?.user_code}</span></p>
               <p>{r.profiles?.phone} · {r.profiles?.city}</p>
               <p>UTR <b>{r.utr}</b> · {r.method} · payer {r.payer_name} · <b>{formatINR(r.amount_paise)}</b></p>
-              {mismatch && <p className="text-amber">⚠ Amount differs from plan price ({formatINR(r.plans.price_paise)})</p>}
-              {dupUtr.has(r.utr.toUpperCase()) && <p className="text-red-600">⚠ Duplicate UTR</p>}
+              {mismatch && <p className="text-umber-600">⚠ Amount differs from plan price ({formatINR(r.plans.price_paise)})</p>}
+              {dupUtr.has(r.utr.toUpperCase()) && <p className="text-claret-600">⚠ Duplicate UTR</p>}
             </div>
             <div className="flex flex-wrap gap-2">
               {r.proof_path && <button className="btn-ghost" onClick={() => proof(r.proof_path)}>Proof</button>}
