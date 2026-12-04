@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import * as Updates from 'expo-updates';
 import { AppState } from 'react-native';
+import { quiesceDb } from '../db/expo';
 
 interface S { checking: boolean; downloading: boolean; pending: boolean; error: string; lastChecked: number; check: (force?: boolean, applyNow?: boolean) => Promise<void>; apply: () => Promise<void>; }
 /** Over-the-air JS updates (same behaviour as MandiMart): check on launch/foreground, download silently, apply on restart. */
@@ -17,7 +18,8 @@ export const useOta = create<S>((set, get) => ({
       else set({ checking: false });
     } catch (e: any) { set({ checking: false, downloading: false, error: e?.message ?? 'Update check failed' }); }
   },
-  apply: async () => { try { await Updates.reloadAsync(); } catch (e: any) { set({ error: e?.message ?? 'Could not restart' }); } },
+  apply: async () => { try { await quiesceDb(); await Updates.reloadAsync(); }   // never restart while a database call is in flight (it fails with 'NativeStatement … has been rejected')
+     catch (e: any) { set({ error: e?.message ?? 'Could not restart' }); } },
 }));
 /**
  * Zero-touch updates: on a cold start the new JavaScript bundle is downloaded and applied straight away (nothing to lose yet);

@@ -86,7 +86,7 @@ export default function Pay() {
         </>
       )}
       {!!settings.whatsapp && <Button kind="ghost" label="Contact admin on WhatsApp" onPress={() => Linking.openURL(`https://wa.me/${settings.whatsapp}`)} />}
-      {(trial || live) && <Button kind="ghost" label={trial ? 'Continue free trial' : 'Back to app'} onPress={() => router.replace('/(tabs)')} />}
+      {(trial || live) && <Button kind="ghost" label="Back to app" onPress={() => router.replace('/(tabs)')} />}
       <View><Button kind="ghost" label="Logout" onPress={() => supabase.auth.signOut()} /></View>
     </ScrollView></Screen>
   );
