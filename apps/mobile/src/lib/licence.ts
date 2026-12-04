@@ -30,13 +30,9 @@ export function verifyToken(token: string, pubHex = PUB): LicenceClaims | null {
   } catch { return null; }
 }
 
-export type ClaimGate = { kind: LicenceState; claims: LicenceClaims; daysLeft: number };
-export type Gate =
-  | { kind: 'NO_LICENCE'; serverStatus?: string; trialEnded?: boolean }
-  /** The server refused this phone: the subscription is bound to another device. */
-  | { kind: 'DEVICE_LIMIT' }
-  | ClaimGate;
-export const hasClaims = (g: Gate | null | undefined): g is ClaimGate => !!g && g.kind !== 'NO_LICENCE' && g.kind !== 'DEVICE_LIMIT';
+export { hasClaims, trialInfo } from './gate';
+export type { ClaimGate, Gate } from './gate';
+import type { Gate } from './gate';
 
 async function uidNow(): Promise<string | null> {
   const { data } = await supabase.auth.getSession();
@@ -90,12 +86,6 @@ async function run(): Promise<Gate> {
   return { kind: st, claims, daysLeft: Math.max(0, Math.ceil(claims.graceDays - (now - verified) / 86400000)) };
 }
 export const clearLicence = async () => { for (const k of [K.token, K.verified]) await SecureStore.deleteItemAsync(k).catch(() => {}); };
-
-/** Trial info derived from the gate (null when the user holds a paid licence). */
-export function trialInfo(g: Gate | null): { daysLeft: number; endsAt: number } | null {
-  if (!hasClaims(g) || g.claims.status !== 'TRIAL' || g.claims.exp == null) return null;
-  return { endsAt: g.claims.exp * 1000, daysLeft: Math.max(0, Math.ceil((g.claims.exp * 1000 - Date.now()) / 86400000)) };
-}
 
 /**
  * Keeps the gate fresh while the app stays open: re-checks whenever the app returns to the foreground and every 30 minutes.

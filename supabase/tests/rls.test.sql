@@ -1,12 +1,23 @@
 -- Run with: supabase test db   (pgTAP). Proves tenant isolation + admin-only RPCs.
 begin;
-select plan(13);
+select plan(18);
 insert into auth.users(id, email, instance_id, aud, role) values
  ('00000000-0000-0000-0000-0000000000a1','a@t.io','00000000-0000-0000-0000-000000000000','authenticated','authenticated'),
  ('00000000-0000-0000-0000-0000000000b2','b@t.io','00000000-0000-0000-0000-000000000000','authenticated','authenticated'),
  ('00000000-0000-0000-0000-0000000000c3','admin@t.io','00000000-0000-0000-0000-000000000000','authenticated','authenticated');
 update profiles set role='admin', status='ACTIVE' where id='00000000-0000-0000-0000-0000000000c3';
 insert into payment_requests(user_id, amount_paise, utr, payer_name) values ('00000000-0000-0000-0000-0000000000b2', 350000, 'UTR12345678', 'B');
+
+-- signup trigger (regression: 0005 made EVERY signup fail on nullif(left(phone,''),15))
+insert into auth.users(id, email, instance_id, aud, role, raw_user_meta_data) values
+ ('00000000-0000-0000-0000-0000000000d4','d@t.io','00000000-0000-0000-0000-000000000000','authenticated','authenticated','{"full_name":"D","shop_name":"S","phone":"98765 43210","city":"Pune"}'),
+ ('00000000-0000-0000-0000-0000000000e5','e@t.io','00000000-0000-0000-0000-000000000000','authenticated','authenticated','{"phone":"9876543210"}'),
+ ('00000000-0000-0000-0000-0000000000f6','f@t.io','00000000-0000-0000-0000-000000000000','authenticated','authenticated','{}');
+select is((select phone from profiles where id='00000000-0000-0000-0000-0000000000d4'), '9876543210', 'signup stores a normalised phone');
+select is((select count(*)::int from profiles where id in ('00000000-0000-0000-0000-0000000000e5','00000000-0000-0000-0000-0000000000f6')), 2, 'signup never fails (duplicate / missing phone)');
+select is((select phone from profiles where id='00000000-0000-0000-0000-0000000000e5'), null, 'second account with the same phone keeps the account, without the number');
+select is(phone_in_use('+91 98765-43210'), true, 'phone_in_use sees a registered number');
+select is(phone_in_use('7000000000'), false, 'phone_in_use is false for a free number');
 
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
@@ -17,7 +28,7 @@ select throws_ok($$select set_user_status('00000000-0000-0000-0000-0000000000b2'
 update profiles set status='ACTIVE', role='admin' where id='00000000-0000-0000-0000-0000000000a1';
 select is((select status::text from profiles where id='00000000-0000-0000-0000-0000000000a1'), 'PENDING', 'user cannot self-activate');
 select is((select role::text from profiles where id='00000000-0000-0000-0000-0000000000a1'), 'user', 'user cannot self-promote');
-select throws_ok($$insert into payment_requests(user_id, amount_paise, utr, payer_name) values ('00000000-0000-0000-0000-0000000000b2', 1, 'UTR99999999', 'x')$$, '42501', null, 'cannot insert payment for another user');
+select throws_ok($$insert into payment_requests(user_id, amount_paise, utr, payer_name) values ('00000000-0000-0000-0000-0000000000b2', 350000, 'UTR99999999', 'x')$$, '42501', null, 'cannot insert payment for another user');
 select throws_ok($$select admin_grant_licence('00000000-0000-0000-0000-0000000000b2', 30)$$, 'forbidden', 'non-admin cannot grant licences');
 select throws_ok($$select admin_reset_devices('00000000-0000-0000-0000-0000000000b2')$$, 'forbidden', 'non-admin cannot reset devices');
 select is((register_device('hash-device-aaaaaaaaaa','x','a','1')->>'ok')::boolean, true, 'first device registers');

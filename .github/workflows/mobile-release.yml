@@ -1,0 +1,70 @@
+name: Mobile release
+
+# 1) Every push to main that touches the app publishes a JavaScript update over the air (EAS Update, channel/branch `apk`):
+#    installed apps download it silently and apply it the next time they are opened — no reinstall.
+# 2) "Run workflow" with build_apk=true (needed only when native code / app.json version changes) builds a new APK on EAS,
+#    publishes a GitHub Release and registers it in Supabase `app_versions`, so installed apps offer the new APK.
+#
+# One-time setup (repo → Settings → Secrets and variables → Actions):
+#   secrets: EXPO_TOKEN, SUPABASE_URL, SUPABASE_ANON_KEY, LICENCE_PUBLIC_KEY, SENTRY_DSN (optional)
+#            SUPABASE_SERVICE_ROLE_KEY, ANDROID_KEYSTORE_B64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD   (APK job only)
+on:
+  push:
+    branches: [main]
+    paths: ['apps/mobile/**', 'packages/shared/**', '.github/workflows/mobile-release.yml']
+  workflow_dispatch:
+    inputs:
+      build_apk: { description: 'Also build a new APK + GitHub release', type: boolean, default: false }
+      notes: { description: 'Release notes', type: string, default: 'Bug fixes and improvements.' }
+
+concurrency: { group: mobile-release, cancel-in-progress: false }
+
+env:
+  EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+  EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+  EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+  EXPO_PUBLIC_LICENCE_PUBLIC_KEY: ${{ secrets.LICENCE_PUBLIC_KEY }}
+  EXPO_PUBLIC_SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+
+jobs:
+  ota:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --legacy-peer-deps
+      - run: npm run typecheck && npm test
+      - uses: expo/expo-github-action@v8
+        with: { eas-version: latest, token: '${{ secrets.EXPO_TOKEN }}' }
+      - name: Publish OTA update
+        working-directory: apps/mobile
+        env:
+          MSG: ${{ github.event.head_commit.message || 'Manual run' }}   # via env, never interpolated into the script (injection-safe)
+        run: eas update --branch apk --platform android --message "$MSG" --non-interactive
+
+  apk:
+    if: github.event_name == 'workflow_dispatch' && inputs.build_apk
+    needs: ota
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --legacy-peer-deps
+      - uses: expo/expo-github-action@v8
+        with: { eas-version: latest, token: '${{ secrets.EXPO_TOKEN }}' }
+      - name: Restore signing key (same key as existing installs, or updates will not install)
+        working-directory: apps/mobile
+        run: |
+          echo "${{ secrets.ANDROID_KEYSTORE_B64 }}" | base64 -d > release.keystore
+          jq -n --arg p "$PWD/release.keystore" --arg sp "${{ secrets.KEYSTORE_PASSWORD }}" --arg a "${{ secrets.KEY_ALIAS }}" --arg kp "${{ secrets.KEY_PASSWORD }}" \
+            '{android:{keystore:{keystorePath:$p,keystorePassword:$sp,keyAlias:$a,keyPassword:$kp}}}' > credentials.json
+      - name: Build, release, announce
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NOTES: ${{ inputs.notes }}
+        run: node scripts/release-apk.mjs "$NOTES"

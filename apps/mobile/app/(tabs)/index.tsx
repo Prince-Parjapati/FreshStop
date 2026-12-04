@@ -12,6 +12,7 @@ import { supabase } from '../../src/lib/supabase';
 import { publicSettings } from '../../src/lib/shop';
 import { lastBackupAt } from '../../src/lib/backupMeta';
 import { useOta } from '../../src/lib/ota';
+import { useApk } from '../../src/lib/apk';
 import { reminderText, waLink } from '../../src/lib/slip';
 import { useSettings, useT } from '../../src/i18n';
 import { useTheme } from '../../src/ui/theme';
@@ -24,7 +25,7 @@ const greeting = (hi: boolean) => { const h = new Date().getHours(); return h < 
 
 export default function Home() {
   const router = useRouter(); const repo = useRepo(); const gate = useApp((s) => s.gate); const t = useT(); const { hide, lang } = useSettings(); const { c } = useTheme(); const topInset = useTopInset();
-  const ota = useOta();
+  const ota = useOta(); const apk = useApk(); 
   const [ann, setAnn] = useState<any[]>([]); const [maint, setMaint] = useState(false); const [shop, setShop] = useState(''); const [needBackup, setNeedBackup] = useState(false);
   const [d, setD] = useState<any>(null); const [rows, setRows] = useState<any[]>([]); const [recent, setRecent] = useState<any[]>([]); const [ref, setRef] = useState(false);
   const load = useCallback(async () => { if (!repo) return; setRef(true);
@@ -74,6 +75,7 @@ export default function Home() {
         </View>
         <View style={{ paddingHorizontal: 16, marginTop: -44, gap: 16 }}>
           {maint && <Banner tone="error" text="Server maintenance in progress. The app works offline." />}
+          {apk.update && !apk.dismissed && notice('download', `New version ${apk.update.name} available`, 'Tap to download and install it over this app. Your data is kept.', () => { Linking.openURL(apk.update!.url); apk.dismiss(); })}
           {ota.pending && notice('refresh', 'Update ready', 'Tap to restart and apply the latest improvements.', ota.apply)}
           {ann.map((a) => <Banner key={a.id} text={`${a.title}: ${a.body}`} />)}
           {tr && notice('time', tr.daysLeft <= 1 ? 'Free trial ends today' : `Free trial: ${tr.daysLeft} days left`, 'Subscribe (yearly) to keep using Mandi Khata after the trial.', go('/pay'), tr.daysLeft <= 1)}

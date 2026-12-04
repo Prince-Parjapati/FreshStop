@@ -17,7 +17,7 @@ export default function Pay() {
   const paid = live && claims?.status === 'ACTIVE';
   const expMs: number | null = paid && claims?.exp ? claims.exp * 1000 : null;
   const daysToExpiry = expMs ? Math.ceil((expMs - Date.now()) / 86400000) : null;
-  const lastSeen = useRef<string | undefined>(undefined);
+  const lastSeen = useRef<string | undefined>(undefined); const liveRef = useRef(live); liveRef.current = live;
   const [st, setSt] = useState<{ profile?: any; plan?: any; settings: Record<string, any>; last?: any }>({ settings: {} });
   const [code, setCode] = useState(''); const [quote, setQuote] = useState<{ amount: number; note?: string } | null>(null);
   const [utr, setUtr] = useState(''); const [payer, setPayer] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
@@ -31,10 +31,13 @@ export default function Pay() {
       supabase.from('payment_requests').select('*').eq('user_id', u.user!.id).order('created_at', { ascending: false }).limit(1).maybeSingle(),
     ]);
     setSt({ profile: p.data, plan: pl.data, settings: Object.fromEntries((s.data ?? []).map((r: any) => [r.key, r.value])), last: last.data });
-    // Re-check the licence when the admin approves (SUBMITTED -> APPROVED), or on first load if already approved.
+    // Re-check the licence when the admin approves (SUBMITTED -> APPROVED), or whenever the server says we are paid/approved
+    // but this phone is not unlocked yet. (Previously a single failed re-check was never retried, leaving the user on this page.)
     const st = last.data?.status as string | undefined;
-    if (st === 'APPROVED' && lastSeen.current !== 'APPROVED') setGate(await checkLicence());
+    const approvedNow = st === 'APPROVED' && lastSeen.current !== 'APPROVED';
+    const paidButLocked = (st === 'APPROVED' || p.data?.status === 'ACTIVE') && !liveRef.current;
     lastSeen.current = st;
+    if (approvedNow || paidButLocked) setGate(await checkLicence());
   }, []);
   useEffect(() => { load(); const t = setInterval(load, 8000); return () => clearInterval(t); }, [load]);
 
@@ -69,7 +72,7 @@ export default function Pay() {
       </Card>
       {last?.status === 'REJECTED' && <Banner tone="error" text={`Payment rejected: ${last.admin_note ?? ''}. Please resubmit.`} />}
       {waiting ? (
-        <Card><T bold>Waiting for approval…</T><T muted>UTR {last.utr}. This page updates automatically.</T></Card>
+        <Card><T bold>Waiting for approval…</T><T muted>UTR {last.utr}. This page updates automatically.</T><Button kind="ghost" label="Check status now" onPress={async () => { setGate(await checkLicence()); load(); }} /></Card>
       ) : (
         <>
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}><View style={{ flex: 1 }}><Field label="Discount code (optional)" autoCapitalize="characters" value={code} onChangeText={setCode} /></View><Button kind="ghost" label="Apply" onPress={applyCode} /></View>

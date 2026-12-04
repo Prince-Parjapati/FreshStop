@@ -22,12 +22,14 @@ Deno.serve(async (req) => {
   if (!deviceHash || typeof deviceHash !== 'string' || deviceHash.length < 16 || deviceHash.length > 128) return json({ error: 'bad request' }, 400);
   const now = new Date(); const serverTime = secs(now);
 
-  const [{ data: prof }, { data: lics }, { data: dev }, { data: gs }] = await Promise.all([
+  const [{ data: prof, error: e1 }, { data: lics, error: e2 }, { data: dev, error: e3 }, { data: gs }] = await Promise.all([
     sb.from('profiles').select('status').eq('id', u.user.id).single(),
     sb.from('licences').select('*, plans(name)').eq('user_id', u.user.id).order('issued_at', { ascending: false }),
     sb.from('devices').select('is_active').eq('user_id', u.user.id).eq('device_id_hash', deviceHash).maybeSingle(),
     sb.from('public_settings').select('value').eq('key', 'licence_grace_days').maybeSingle(),
   ]);
+  // A failed lookup is NOT "no licence": answering 5xx makes the phone keep its cached, signed token instead of locking a paid customer out.
+  if (e2 || e3 || (e1 && e1.code !== 'PGRST116')) { console.error('get-licence lookup failed', e1?.message, e2?.message, e3?.message); return json({ error: 'temporarily unavailable' }, 503); }
   if (!prof) return json({ status: 'PENDING', server_time: serverTime });
 
   // Pick the licence that matters: a running one (lifetime first, then the furthest expiry); otherwise the newest on record.
