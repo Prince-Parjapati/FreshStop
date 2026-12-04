@@ -7,6 +7,7 @@ import { supabase } from '../../src/lib/supabase';
 import { clearLicence } from '../../src/lib/licence';
 import { publicSettings } from '../../src/lib/shop';
 import { otaInfo, useOta } from '../../src/lib/ota';
+import { deleteAllCloud } from '../../src/lib/cloud';
 import { useSettings, useT } from '../../src/i18n';
 import { useTheme } from '../../src/ui/theme';
 import { typeMeta } from '../../src/ui/meta';
@@ -25,8 +26,8 @@ export default function More() {
     if (data && data.version_code > cur) { setUpd(`New version ${data.version_name} available`); Linking.openURL(data.apk_url); } else setUpd('You are up to date');
   };
   const signOut = async () => { await clearLicence(); await supabase.auth.signOut(); };
-  const deleteAccount = () => Alert.alert('Delete account?', 'Your subscription and account will be removed from our server and cannot be restored. Data on this phone stays until you uninstall — export a backup first. No refund.', [
-    { text: 'Cancel' }, { text: 'Delete', style: 'destructive', onPress: async () => { await supabase.rpc('delete_my_account'); await signOut(); } }]);
+  const deleteAccount = () => Alert.alert('Delete account?', 'Your subscription and account will be removed from our server and cannot be restored. Your cloud backup is deleted too. Data on this phone stays until you uninstall — export a backup file first if you want to keep it. No refund.', [
+    { text: 'Cancel' }, { text: 'Delete', style: 'destructive', onPress: async () => { await deleteAllCloud().catch(() => {}); await supabase.rpc('delete_my_account'); await signOut(); } }]);
   const go = (p: string) => () => r.push(p as any);
   const item = (icon: I, tint: string, label: string, onPress: () => void, last = false, danger = false) => (
     <Pressable key={label} accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, borderBottomWidth: last ? 0 : 1, borderBottomColor: c.border, opacity: pressed ? 0.7 : 1 })}>

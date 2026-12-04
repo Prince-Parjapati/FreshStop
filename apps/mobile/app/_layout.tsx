@@ -6,6 +6,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { supabase } from '../src/lib/supabase';
 import { checkLicence, clearLicence, watchLicence } from '../src/lib/licence';
 import { routeFor } from '../src/lib/route';
+import { startCloudAutoBackup } from '../src/lib/cloud';
+import { getRepo } from '../src/db/expo';
+import { hasClaims } from '../src/lib/licence';
 import { useApp } from '../src/lib/store';
 import { startAutoUpdate } from '../src/lib/ota';
 import { useApk } from '../src/lib/apk';
@@ -39,6 +42,10 @@ function Root() {
     checkLicence().then(setGate);
     return watchLicence(setGate);   // re-verify on foreground + every 30 min so a block/expiry takes effect without a restart
   }, [authed]);
+
+  // Automatic cloud backup runs only while the app is usable (signed in, subscription/trial live).
+  const usable = authed && hasClaims(gate) && (gate.kind === 'OK' || gate.kind === 'WARN');
+  useEffect(() => { if (!usable) return; return startCloudAutoBackup(() => getRepo()); }, [usable]);
 
   useEffect(() => {
     if (!ready) return;

@@ -2,8 +2,9 @@
 
 ## 1. Supabase (once, then on every backend change)
 1. Create a Supabase project. Apply **all** migrations in order — `supabase db push`, or paste each file into the SQL editor:
-   `0001_licensing` → `0002_discounts_support` → `0003_trial` → `0004_yearly` → `0005_hardening` → `0006_signup_fix`.
+   `0001_licensing` → `0002_discounts_support` → `0003_trial` → `0004_yearly` → `0005_hardening` → `0006_signup_fix` → `0007_cloud_backup`.
    **0006 is mandatory:** without it every new registration fails with "Database error saving new user" (bug in 0005's signup trigger).
+   **0007 enables cloud backup** (private `backups` Storage bucket, free plan; encrypted on the phone, 15 MB/file, max 6 files/user). Without it the app's cloud backup uploads fail.
 2. Enable `pg_cron` and schedule the hourly expiry job:
    `select cron.schedule('expire-licences','0 * * * *', $$ select expire_licences() $$);`
 3. Auth → Providers → Email: keep **Confirm email** ON (the app tells new users to open the link). Auth → URL configuration: set your site URL.

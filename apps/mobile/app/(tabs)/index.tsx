@@ -13,6 +13,7 @@ import { publicSettings } from '../../src/lib/shop';
 import { lastBackupAt } from '../../src/lib/backupMeta';
 import { useOta } from '../../src/lib/ota';
 import { useApk } from '../../src/lib/apk';
+import { cloudCopyExists } from '../../src/lib/cloud';
 import { reminderText, waLink } from '../../src/lib/slip';
 import { useSettings, useT } from '../../src/i18n';
 import { useTheme } from '../../src/ui/theme';
@@ -26,11 +27,13 @@ const greeting = (hi: boolean) => { const h = new Date().getHours(); return h < 
 export default function Home() {
   const router = useRouter(); const repo = useRepo(); const gate = useApp((s) => s.gate); const t = useT(); const { hide, lang } = useSettings(); const { c } = useTheme(); const topInset = useTopInset();
   const ota = useOta(); const apk = useApk(); 
-  const [ann, setAnn] = useState<any[]>([]); const [maint, setMaint] = useState(false); const [shop, setShop] = useState(''); const [needBackup, setNeedBackup] = useState(false);
+  const [ann, setAnn] = useState<any[]>([]); const [maint, setMaint] = useState(false); const [shop, setShop] = useState(''); const [needBackup, setNeedBackup] = useState(false); const [cloudFound, setCloudFound] = useState(false);
   const [d, setD] = useState<any>(null); const [rows, setRows] = useState<any[]>([]); const [recent, setRecent] = useState<any[]>([]); const [ref, setRef] = useState(false);
   const load = useCallback(async () => { if (!repo) return; setRef(true);
     try {
       const [cn, co, bk] = await Promise.all([repo.counts(), repo.company(), lastBackupAt()]);
+      // a phone with no data of its own but an account that has a cloud copy = a new phone: offer the restore
+      if (cn.vouchers === 0 && cn.parties === 0 && cn.items === 0) cloudCopyExists().then(setCloudFound); else setCloudFound(false);
       setShop(co?.name ?? ''); setNeedBackup(cn.vouchers >= 5 && (!bk || Date.now() - bk > 7 * 86400000));
       setD(await repo.dashboard(today())); setRows(await repo.outstanding(today())); setRecent((await repo.dayBook(today())).rows.slice(0, 6));
       // network-only extras: never block the books on connectivity
@@ -81,7 +84,8 @@ export default function Home() {
           {tr && notice('time', tr.daysLeft <= 1 ? 'Free trial ends today' : `Free trial: ${tr.daysLeft} days left`, 'Subscribe (yearly) to keep using Mandi Khata after the trial.', go('/pay'), tr.daysLeft <= 1)}
           {exp !== null && exp <= 30 && exp >= 0 && notice('time', exp === 0 ? 'Subscription ends today' : `Subscription ends in ${exp} day${exp === 1 ? '' : 's'}`, 'Tap to renew for another year.', go('/pay'), exp <= 7)}
           {hasClaims(gate) && gate.kind === 'WARN' && <Banner text={`Connect to the internet within ${gate.daysLeft} days to keep the app active.`} />}
-          {needBackup && notice('cloud-upload', 'Back up your data', 'Your books live only on this phone. Make an encrypted backup now.', go('/backup'))}
+          {cloudFound && notice('cloud-download', 'Your data is saved in the cloud', 'Tap to restore your books on this phone.', go('/backup'), true)}
+          {needBackup && notice('cloud-upload', 'Back up your data', 'Turn on cloud backup so your books survive a lost or changed phone.', go('/backup'))}
 
           {/* Today */}
           <Card style={{ flexDirection: 'row', paddingVertical: 16 }}>

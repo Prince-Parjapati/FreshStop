@@ -82,3 +82,16 @@ describe('cash vouchers and expenses', () => {
     for (const amountPaise of [0, -1]) await expect(repo.createCashVoucher({ kind: 'RECEIPT', partyId: cust, date: DATE, amountPaise, mode: 'CASH' })).rejects.toThrow(/^(?!.*constraint)/i);
   });
 });
+
+describe('fingerprint (change detection for cloud backup)', () => {
+  it('is stable when nothing changes and differs after any edit, delete or restore', async () => {
+    const { repo, cust } = await fresh('ADD');
+    const f0 = await repo.fingerprint(); expect(await repo.fingerprint()).toBe(f0);
+    const r = await repo.createSale({ partyId: cust, date: DATE, lines: [mk(1, 1000, 0, 0)] });
+    const f1 = await repo.fingerprint(); expect(f1).not.toBe(f0);
+    await new Promise((res) => setTimeout(res, 3));
+    await repo.editBill(r.id, { partyId: cust, date: DATE, lines: [mk(2, 1000, 0, 0)] }); const f2 = await repo.fingerprint(); expect(f2).not.toBe(f1);
+    await new Promise((res) => setTimeout(res, 3));
+    await repo.softDelete(r.id); const f3 = await repo.fingerprint(); expect(f3).not.toBe(f2);
+  });
+});

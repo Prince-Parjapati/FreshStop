@@ -267,6 +267,15 @@ export class Repo {
       [c.name, c.nameHi ?? null, c.address ?? null, c.city ?? null, c.state ?? null, c.phone ?? null, c.gstin ?? null, c.pan ?? null, c.fyStartMonth ?? 4, c.purchaseMode ?? 'ADD', this.now()]);
   }
   static TABLES = ['company', 'accounts', 'items', 'transactions', 'transaction_lines', 'bill_items', 'counters', 'wastage', 'crate_moves'];
+  /** Cheap "did the books change?" token: counts and last-update times of everything that is backed up. Equal tokens = same data. */
+  async fingerprint(): Promise<string> {
+    const parts = await Promise.all(Repo.TABLES.map(async (t) => {
+      const has = (await this.db.all<{ name: string }>(`PRAGMA table_info(${t})`)).some((c) => c.name === 'updated_at');
+      const r = (await this.db.all<{ n: number; m: number }>(`SELECT COUNT(*) n, ${has ? 'COALESCE(MAX(updated_at),0)' : '0'} m FROM ${t}`))[0]!;
+      return `${r.n}.${r.m}`;
+    }));
+    return parts.join('|');
+  }
   async exportAll() {
     const out: Record<string, any[]> = {};
     for (const t of Repo.TABLES) out[t] = await this.db.all(`SELECT * FROM ${t}`);
