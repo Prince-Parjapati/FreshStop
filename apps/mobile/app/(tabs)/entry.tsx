@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { KScroll as ScrollView } from '../../src/ui/kit';
 import { Pressable, Text, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
@@ -9,11 +9,10 @@ import { DatePicker } from '../../src/ui/DatePicker';
 import { Picker } from '../../src/ui/Picker';
 import { useTheme } from '../../src/ui/theme';
 import { useT } from '../../src/i18n';
+import { blankLine as blank, nextLine, type Line } from '../../src/lib/entryLine';
 
 type Kind = 'SALE' | 'PURCHASE' | 'RECEIPT' | 'PAYMENT' | 'EXPENSE';
 type Mode = 'CASH' | 'UPI' | 'BANK' | 'CHEQUE' | 'NEFT';
-interface Line { itemName: string; qty: string; unit: string; rate: string; total: string; com: string; del: string; }
-const blank = (com = ''): Line => ({ itemName: '', qty: '', unit: 'KG', rate: '', total: '', com, del: '' });
 const UNITS = ['KG', 'PCS', 'BAG', 'DZN', 'CRATE'];
 const MODES: Mode[] = ['CASH', 'UPI', 'BANK', 'CHEQUE', 'NEFT'];
 const r2 = (n: number) => (Math.round(n * 100) / 100).toString();
@@ -28,6 +27,7 @@ export default function Entry() {
   const [lines, setLines] = useState<Line[]>([blank()]); const [amt, setAmt] = useState(''); const [mode, setMode] = useState<Mode>('CASH'); const [cat, setCat] = useState('');
   const [bank, setBank] = useState(''); const [chequeNo, setChequeNo] = useState(''); const [chequeDate, setChequeDate] = useState(today()); const [utr, setUtr] = useState(''); const [narr, setNarr] = useState('');
   const [date, setDate] = useState(today()); const [editId, setEditId] = useState<string | null>(null); const [pmode, setPmode] = useState<PurchaseMode>('ADD');
+  const fromParam = useRef(false); const resetRef = useRef<() => void>(() => {});   // true while the form holds an entry opened for edit / duplicate
   const [prev, setPrev] = useState(0); const [msg, setMsg] = useState<{ t: string; err?: boolean } | null>(null); const [saving, setSaving] = useState(false);
 
   useFocusEffect(useCallback(() => {
@@ -47,6 +47,7 @@ export default function Entry() {
     const id = edit || dup; if (!repo || !id) return;
     (async () => {
       const tx = await repo.getTransaction(id); if (!tx) return;
+      fromParam.current = true;
       setKind(tx.type); setParty(tx.party_id ?? ''); setDate(dup ? today() : tx.date); setEditId(edit ? id : null); setNarr(tx.narration ?? '');
       if (tx.type === 'SALE' || tx.type === 'PURCHASE') setLines((await repo.billItems(id)).map((b: any) => ({ itemName: b.item_name, qty: String(b.qty), unit: b.unit, rate: r2(b.rate_paise / 100), total: r2(b.gross_paise / 100), com: b.commission_pct ? String(b.commission_pct) : '', del: b.delivery_paise ? r2(b.delivery_paise / 100) : '' })));
       else { setAmt(r2(tx.total_paise / 100)); setMode((tx.mode as Mode) ?? 'CASH'); setBank(tx.bank_name ?? ''); setChequeNo(tx.cheque_no ?? ''); setChequeDate(tx.cheque_date ?? today()); setUtr(tx.ref_no ?? ''); }
@@ -80,9 +81,13 @@ export default function Entry() {
   const pickItem = async (i: number, name: string, unit?: string, defRate?: number) => {
     const last = party ? await repo!.lastRate(party, name) : null;
     const rate = last?.rate_paise ?? defRate; const q = evaluateMath(lines[i]?.qty ?? '');
-    patchLine(i, { itemName: name, ...(unit ? { unit } : {}), ...(rate ? { rate: r2(rate / 100), total: q > 0 ? r2((q * rate) / 100) : '' } : {}), ...(last ? { com: last.commission_pct ? String(last.commission_pct) : '' } : {}) });
+    patchLine(i, { itemName: name, ...(unit ? { unit } : {}), ...(rate ? { rate: r2(rate / 100), total: q > 0 ? r2((q * rate) / 100) : '' } : {}) });   // commission is never auto-filled from an earlier bill: it comes from what you type, or the party's own default
   };
-  const reset = () => { setLines([blank()]); setAmt(''); setCat(''); setEditId(null); setDate(today()); setNarr(''); setUtr(''); setChequeNo(''); setBank(''); router.setParams({ edit: undefined, dup: undefined, kind: undefined, party: undefined } as any); };
+  const reset = () => { fromParam.current = false; setLines([blank()]); setAmt(''); setCat(''); setEditId(null); setDate(today()); setNarr(''); setUtr(''); setChequeNo(''); setBank(''); setChequeDate(today()); setMode('CASH'); setParty(''); setPrev(0); router.setParams({ edit: undefined, dup: undefined, kind: undefined, party: undefined } as any); };
+
+  resetRef.current = reset;
+  // Leaving the screen while an entry opened for edit / duplicate is still on it: drop it, so the next visit starts clean instead of showing those values.
+  useFocusEffect(useCallback(() => () => { if (fromParam.current) resetRef.current(); }, []));
 
   const save = async () => {
     if (!repo || saving) return; setSaving(true);
@@ -144,7 +149,7 @@ export default function Entry() {
             <T muted>Line total: {formatINR(calc[i]!.net)}</T>
             {lines.length > 1 && <Button kind="ghost" label="Remove line" onPress={() => setLines((ls) => ls.filter((_, j) => j !== i))} />}
           </Card>))}
-        <Button kind="ghost" label="+ Add item" onPress={() => setLines((ls) => [...ls, blank(ls[ls.length - 1]?.com)])} />
+        <Button kind="ghost" label="+ Add item" onPress={() => setLines((ls) => [...ls, nextLine(party_)])} />
         <Card style={{ gap: 2, backgroundColor: c.hero }}><T size="xs" color="#FFFFFFB3">Gross {formatINR(gross)}</T><T size="xs" color="#FFFFFFB3">{kind === 'SALE' ? 'Bill total' : pmode === 'ADD' ? 'Purchase total' : 'Net payable'}</T><T size="xxl" bold color="#fff">{formatINR(net)}</T>
           {!!party && <T size="sm" color="#FFFFFFCC">Balance after: {formatINR(Math.abs(after))} {after > 0 ? 'Dr' : after < 0 ? 'Cr' : ''}</T>}</Card>
         {overLimit && <Banner text={`Credit limit ${formatINR(party_.credit_limit_paise)} will be exceeded.`} />}

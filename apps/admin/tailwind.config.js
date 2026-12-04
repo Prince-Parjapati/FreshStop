@@ -1,18 +1,19 @@
-// "Ink & brass on warm paper": same palette as the mobile app (packages/shared/src/theme.ts).
+// "Red, black & white": same palette as the mobile app (packages/shared/src/theme.ts).
 const scale = (a) => Object.fromEntries(['50', '100', '200', '300', '400', '500', '600', '700', '800', '900', '950'].map((k, i) => [k, a[i]]));
 export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'], darkMode: 'class',
   theme: { extend: {
     colors: {
-      brand: { DEFAULT: '#2B2724', dark: '#1C1A18', soft: '#EEEAE3', deep: '#2A2320' },
-      ink: '#1C1A18', paper: '#F4F1EC',
-      brass: scale(['#FAF5EA', '#F3EBD9', '#E6D6B0', '#D8BE86', '#C9A75E', '#A9873F', '#8A6A2F', '#6F5525', '#54401C', '#3C2E14', '#2E261A']),
-      claret: scale(['#F9EEF0', '#F6E8EA', '#EBC9CE', '#E58A94', '#C9606C', '#B24553', '#9A2F3C', '#7F2530', '#651D26', '#4A161C', '#341D21']),
-      umber: scale(['#F7F1EC', '#EFE3DA', '#DCC6B3', '#C79A78', '#A87A5A', '#8A5F43', '#6F4E37', '#5A3F2D', '#463124', '#33241A', '#251A12']),
-      plum: scale(['#F6EFF4', '#EEE0EA', '#DCC1D2', '#C79AB8', '#A57394', '#86577A', '#5E3A55', '#4D2F46', '#3C2437', '#2B1A28', '#1E121C']),
-      ash: scale(['#F2F3F5', '#E7E8EC', '#CDD0D8', '#A9ACB8', '#868A98', '#6C707E', '#585B66', '#464852', '#353740', '#25262D', '#1B1C21']),
+      brand: { DEFAULT: '#D71920', dark: '#B01218', soft: '#F1F1F3', deep: '#0E0E10' },
+      ink: '#0B0B0C', paper: '#F6F6F7',
+      // Historical names, new colours: brass = brand red, claret = crimson (errors), umber = rose, plum = maroon, ash = zinc grey.
+      brass: scale(['#FFF3F3', '#FDECEC', '#F9C9CC', '#F39AA0', '#EC5D66', '#E0323B', '#D71920', '#B01218', '#8A0E14', '#650B10', '#2A1416']),
+      claret: scale(['#FDF0F1', '#FBE9EA', '#F2C3C7', '#E57D86', '#C8434F', '#B02A36', '#9E1520', '#820F19', '#690C14', '#4E090F', '#2E1416']),
+      umber: scale(['#FDF2F3', '#FADFE1', '#F3BDC1', '#EC9AA0', '#DD6B74', '#C4414C', '#A5313B', '#862730', '#6A1F26', '#4F171C', '#3A1115']),
+      plum: scale(['#FAF1F2', '#F2DFE2', '#E3BFC5', '#D98A95', '#B9606D', '#933F4C', '#6B1F2B', '#561823', '#42121B', '#2F0D14', '#1F080D']),
+      ash: scale(['#F4F4F5', '#E8E8EA', '#D0D0D5', '#A1A1AA', '#8A8A93', '#71717A', '#52525B', '#3F3F46', '#2A2A2E', '#1C1C1F', '#111113']),
     },
     fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
-    boxShadow: { card: '0 1px 2px rgba(28,26,24,.05), 0 2px 8px rgba(28,26,24,.05)' },
+    boxShadow: { card: '0 1px 2px rgba(0,0,0,.05), 0 4px 14px rgba(0,0,0,.06)' },
   } },
 };

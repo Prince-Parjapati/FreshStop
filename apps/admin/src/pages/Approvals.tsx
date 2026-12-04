@@ -33,7 +33,7 @@ export default function Approvals() {
         const wa = `https://wa.me/91${String(r.profiles?.phone ?? '').replace(/\D/g, '').slice(-10)}?text=${encodeURIComponent('Your Mandi Khata yearly subscription is active. Please open the app.')}`;
         return (
           <div key={r.id} className="card flex flex-wrap items-start gap-4">
-            <Initials name={r.profiles?.shop_name} /><input type="checkbox" className="mt-3 h-5 w-5 accent-[#8A6A2F]" aria-label="Select" checked={sel.has(r.id)} onChange={(e) => { const n = new Set(sel); e.target.checked ? n.add(r.id) : n.delete(r.id); setSel(n); }} />
+            <Initials name={r.profiles?.shop_name} /><input type="checkbox" className="mt-3 h-5 w-5 accent-[#D71920]" aria-label="Select" checked={sel.has(r.id)} onChange={(e) => { const n = new Set(sel); e.target.checked ? n.add(r.id) : n.delete(r.id); setSel(n); }} />
             <div className="min-w-0 flex-1 text-sm">
               <p className="font-semibold">{r.profiles?.shop_name} <span className="font-normal text-stone-500">· {r.profiles?.full_name} · {r.profiles?.user_code}</span></p>
               <p>{r.profiles?.phone} · {r.profiles?.city}</p>

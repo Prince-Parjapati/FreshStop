@@ -11,18 +11,18 @@ const closingOf = (t: any, prev: number) => (t.type === 'RECEIPT' ? prev - t.tot
 const totals = (items: any[]) => ({ com: items.reduce((s, i) => s + i.commission_paise, 0), del: items.reduce((s, i) => s + i.delivery_paise, 0), gross: items.reduce((s, i) => s + i.gross_paise, 0) });
 
 /** Shared print styles: deep-forest header band, slate neutrals, hairline rules, tabular figures (matches the app theme). */
-const CSS = `@page{margin:0}*{box-sizing:border-box}body{margin:0;font-family:-apple-system,'Segoe UI',Roboto,'Noto Sans','Noto Sans Devanagari',sans-serif;font-size:13px;line-height:1.45;color:#1C1A18;font-variant-numeric:tabular-nums}
-.page{padding:0 0 24px}.hd{background:#2A2320;color:#fff;padding:22px 26px 18px}.hd h1{margin:0;font-size:22px;letter-spacing:-.2px;font-weight:700}.hd .sub{margin-top:4px;font-size:12px;color:#D8BE86}
+const CSS = `@page{margin:0}*{box-sizing:border-box}body{margin:0;font-family:-apple-system,'Segoe UI',Roboto,'Noto Sans','Noto Sans Devanagari',sans-serif;font-size:13px;line-height:1.45;color:#0B0B0C;font-variant-numeric:tabular-nums}
+.page{padding:0 0 24px}.hd{background:#0E0E10;color:#fff;padding:22px 26px 18px}.hd h1{margin:0;font-size:22px;letter-spacing:-.2px;font-weight:700}.hd .sub{margin-top:4px;font-size:12px;color:#FF7A82}
 .chip{display:inline-block;margin-top:12px;padding:4px 10px;border-radius:6px;background:#ffffff1f;color:#fff;font-size:11px;font-weight:700;letter-spacing:.8px}
-.wrap{padding:0 26px}.meta{display:flex;gap:0;margin:18px 0 6px;border:1px solid #E3DED6;border-radius:10px;overflow:hidden}.meta>div{flex:1;padding:10px 12px;border-right:1px solid #E3DED6}.meta>div:last-child{border-right:0}
-.lb{font-size:10px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;color:#6B655D}.v{margin-top:2px;font-size:14px;font-weight:600}
-table{width:100%;border-collapse:collapse;margin-top:14px}th{padding:8px 6px;font-size:10px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;color:#6B655D;text-align:left;border-bottom:1.5px solid #1C1A18}td{padding:9px 6px;border-bottom:1px solid #E3DED6;text-align:left;vertical-align:top}.r{text-align:right}.mut{color:#6B655D}
-.tot{width:62%;margin-left:auto;margin-top:6px}.tot td{padding:6px 6px;border-bottom:1px solid #E3DED6}.tot td:first-child{color:#6B655D}
-.bill{margin:12px 0 0 auto;width:62%;padding:12px 14px;border-radius:10px;background:#F3EBD9;display:flex;justify-content:space-between;align-items:baseline}.bill .a{font-size:20px;font-weight:700;color:#8A6A2F}
-.bal{display:flex;gap:10px;margin-top:16px}.bal>div{flex:1;border:1px solid #E3DED6;border-radius:10px;padding:10px 12px}.bal .big{margin-top:2px;font-size:16px;font-weight:700}.dr{color:#8A6A2F}.cr{color:#9A2F3C}
-.amtbox{margin-top:16px;padding:16px;border-radius:10px;background:#F3EBD9}.amtbox .a{font-size:26px;font-weight:700;color:#8A6A2F;margin-top:2px}
-.words{margin-top:14px;font-size:12px;color:#6B655D;font-style:italic}.nar{margin-top:10px;font-size:12px}
-.ft{display:flex;justify-content:space-between;align-items:flex-end;margin-top:34px;font-size:12px;color:#6B655D}.sig{border-top:1px solid #1C1A18;padding-top:4px;min-width:130px;text-align:center}`;
+.wrap{padding:0 26px}.meta{display:flex;gap:0;margin:18px 0 6px;border:1px solid #E6E6EA;border-radius:10px;overflow:hidden}.meta>div{flex:1;padding:10px 12px;border-right:1px solid #E6E6EA}.meta>div:last-child{border-right:0}
+.lb{font-size:10px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;color:#5B5B63}.v{margin-top:2px;font-size:14px;font-weight:600}
+table{width:100%;border-collapse:collapse;margin-top:14px}th{padding:8px 6px;font-size:10px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;color:#5B5B63;text-align:left;border-bottom:1.5px solid #0B0B0C}td{padding:9px 6px;border-bottom:1px solid #E6E6EA;text-align:left;vertical-align:top}.r{text-align:right}.mut{color:#5B5B63}
+.tot{width:62%;margin-left:auto;margin-top:6px}.tot td{padding:6px 6px;border-bottom:1px solid #E6E6EA}.tot td:first-child{color:#5B5B63}
+.bill{margin:12px 0 0 auto;width:62%;padding:12px 14px;border-radius:10px;background:#FDECEC;display:flex;justify-content:space-between;align-items:baseline}.bill .a{font-size:20px;font-weight:700;color:#D71920}
+.bal{display:flex;gap:10px;margin-top:16px}.bal>div{flex:1;border:1px solid #E6E6EA;border-radius:10px;padding:10px 12px}.bal .big{margin-top:2px;font-size:16px;font-weight:700}.dr{color:#D71920}.cr{color:#9E1520}
+.amtbox{margin-top:16px;padding:16px;border-radius:10px;background:#FDECEC}.amtbox .a{font-size:26px;font-weight:700;color:#D71920;margin-top:2px}
+.words{margin-top:14px;font-size:12px;color:#5B5B63;font-style:italic}.nar{margin-top:10px;font-size:12px}
+.ft{display:flex;justify-content:space-between;align-items:flex-end;margin-top:34px;font-size:12px;color:#5B5B63}.sig{border-top:1px solid #0B0B0C;padding-top:4px;min-width:130px;text-align:center}`;
 const balHtml = (p: number, l: Lang) => `<span class="${p > 0 ? 'dr' : p < 0 ? 'cr' : ''}">${bal(p, l)}</span>`;
 
 export function slipHtml(d: SlipData): string {
@@ -41,7 +41,7 @@ export function slipHtml(d: SlipData): string {
 <div class="meta"><div><div class="lb">${l.no}</div><div class="v">${esc(t.voucher_no)}</div></div><div><div class="lb">${l.date}</div><div class="v">${esc(t.date)}</div></div><div style="flex:1.4"><div class="lb">${l.party}</div><div class="v">${esc(d.party)}${d.partyHi ? ` <span class="mut" style="font-weight:400">(${esc(d.partyHi)})</span>` : ''}</div></div></div>
 ${isBill ? `<table><tr><th>${l.sno}</th><th>${l.item}</th><th>${l.qty}</th><th class="r">${l.rate}</th><th class="r">${l.amt}</th></tr>${rows}</table>
 <table class="tot"><tr><td>${l.gross}</td><td class="r">${formatINR(gross)}</td></tr>${com ? `<tr><td>${l.com}</td><td class="r">${sg(com)}</td></tr>` : ''}${del ? `<tr><td>${l.del}</td><td class="r">${sg(del)}</td></tr>` : ''}</table>
-<div class="bill"><span class="lb" style="color:#2A2320">${t.type === 'PURCHASE' ? l.net : l.cur}</span><span class="a">${formatINR(t.total_paise)}</span></div>`
+<div class="bill"><span class="lb" style="color:#0E0E10">${t.type === 'PURCHASE' ? l.net : l.cur}</span><span class="a">${formatINR(t.total_paise)}</span></div>`
   : `<div class="amtbox"><div class="lb">${l.amount}</div><div class="a">${formatINR(t.total_paise)}</div><div class="mut" style="margin-top:4px">${esc(t.mode)}${t.bank_name ? ' · ' + esc(t.bank_name) : ''}${t.cheque_no ? ' · #' + esc(t.cheque_no) : ''}${t.ref_no ? ' · ' + esc(t.ref_no) : ''}</div></div>`}
 ${t.narration ? `<div class="nar"><span class="lb">${l.narr}</span> ${esc(t.narration)}</div>` : ''}
 <div class="bal"><div><div class="lb">${l.prev}</div><div class="big">${balHtml(prev, lang)}</div></div><div><div class="lb">${t.type === 'RECEIPT' || t.type === 'PAYMENT' ? l.remain : l.total}</div><div class="big">${balHtml(closing, lang)}</div></div></div>

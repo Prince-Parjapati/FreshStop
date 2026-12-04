@@ -16,13 +16,13 @@ export default function Outstanding() {
   useFocusEffect(useCallback(() => { load(); }, [load]));
   const total = rows.reduce((s, r) => s + r.total, 0); const rec = kind === 'CUSTOMER';
   const remind = async (r: any) => { const co = await repo!.company(); Linking.openURL(waLink(r.phone, reminderText(r.name, r.total, co?.name || 'Mandi Khata', lang === 'hi'))); };
-  const AGE = [dark ? '#8C826F' : '#B8AD96', c.accent, c.tint.umber, c.danger] as const;
+  const AGE = [dark ? '#6B6B73' : '#C9C9CF', c.accent, c.tint.umber, c.danger] as const;
   const bar = (r: any) => { const parts = [[r.b0_30, AGE[0]], [r.b31_60, AGE[1]], [r.b61_90, AGE[2]], [r.b90p, AGE[3]]] as const; return <View style={{ flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: c.border }}>{parts.map(([v, col], i) => v > 0 ? <View key={i} style={{ flex: v, backgroundColor: col }} /> : null)}</View>; };
   return (
     <Screen><Stack.Screen options={{ headerShown: true, title: 'Outstanding' }} />
       <Segmented value={kind} onChange={setKind} options={[{ key: 'CUSTOMER', label: 'Receivable' }, { key: 'SUPPLIER', label: 'Payable' }]} />
       <View style={{ height: 12 }} /><SearchBar value={q} onChangeText={(v) => { setQ(v); load(v); }} placeholder="Search party" />
-      <Card style={{ marginVertical: 12, backgroundColor: rec ? c.hero : (dark ? '#4A1F27' : '#5E1F2A') }}><T size="xs" color="#FFFFFFB3">Total {rec ? 'receivable' : 'payable'}</T><T size="xxl" bold color="#fff">{formatINR(total)}</T><T size="xs" color="#FFFFFFB3">{rows.length} parties</T></Card>
+      <Card style={{ marginVertical: 12, backgroundColor: rec ? c.hero : (dark ? '#3A0E12' : '#8E111B') }}><T size="xs" color="#FFFFFFB3">Total {rec ? 'receivable' : 'payable'}</T><T size="xxl" bold color="#fff">{formatINR(total)}</T><T size="xs" color="#FFFFFFB3">{rows.length} parties</T></Card>
       <FlatList data={rows} keyExtractor={(r) => r.partyId} contentContainerStyle={{ gap: 10, paddingBottom: 40 }} ListEmptyComponent={<Empty icon="checkmark-circle-outline" text="No outstanding dues found." />}
         renderItem={({ item: r }) => <Pressable onPress={() => router.push(`/ledger/${r.partyId}` as any)}><Card style={{ gap: 10 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><View style={{ flex: 1 }}><T bold size="lg">{r.name}</T>{!!r.phone && <T size="xs" muted>{r.phone}</T>}</View><T bold size="lg" color={rec ? c.text : c.danger}>{formatINR(r.total)}</T></View>

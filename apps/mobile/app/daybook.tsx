@@ -25,7 +25,7 @@ export default function DayBook() {
         <View style={{ flexDirection: 'row' }}>
           {[['Sales', 'SALE'], ['Purchases', 'PURCHASE'], ['Receipts', 'RECEIPT'], ['Payments', 'PAYMENT']].map(([l, k]) => <View key={k} style={{ flex: 1 }}><T size="xs" color="#FFFFFFB3">{l}</T><T bold color="#fff">{formatINR(by(k!), { decimals: false })}</T></View>)}
         </View>
-        <T size="sm" bold color={ok ? c.heroAccent : '#F2B8BE'}>{ok ? '✓ Books balanced' : `✗ Difference ${formatINR(Math.abs(d.difference))}`} · Dr {formatINR(d.totalDebit, { decimals: false })} / Cr {formatINR(d.totalCredit, { decimals: false })}</T></Card>
+        <T size="sm" bold color={ok ? c.heroAccent : '#FFB3B8'}>{ok ? '✓ Books balanced' : `✗ Difference ${formatINR(Math.abs(d.difference))}`} · Dr {formatINR(d.totalDebit, { decimals: false })} / Cr {formatINR(d.totalCredit, { decimals: false })}</T></Card>
         {sel.size > 0 && <View style={{ marginBottom: 10 }}><Button kind="danger" icon="trash" label={`Delete (${sel.size})`} onPress={del} /></View>}
         <FlatList data={d.rows} keyExtractor={(r: any) => r.id} contentContainerStyle={{ gap: 10, paddingBottom: 40 }} ListEmptyComponent={<Empty text={`No entries for ${fmtDMY(date)}.`} />}
           renderItem={({ item: r }: any) => { const m = M[r.type] ?? M.SALE!; return <Row icon={m.icon} tint={m.tint} title={r.party_name ?? r.narration ?? r.type} sub={`${r.voucher_no} · ${r.type}${r.mode ? ' · ' + r.mode : ''}`} selected={sel.has(r.id)}

@@ -21,7 +21,7 @@
         "expo-splash-screen",
         {
           "image": "./assets/splash-icon.png",
-          "backgroundColor": "#2A2320",
+          "backgroundColor": "#0E0E10",
           "imageWidth": 200
         }
       ],
@@ -33,7 +33,7 @@
       "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#2A2320",
+        "backgroundColor": "#0E0E10",
         "monochromeImage": "./assets/monochrome-icon.png"
       },
       "permissions": [

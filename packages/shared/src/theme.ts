@@ -1,23 +1,23 @@
-// Design tokens: "ink & brass on warm paper". Warm neutral surfaces, a near-black ink as the primary action colour,
-// antique brass for emphasis and a deep claret for money-out / danger. Deliberately no green, blue or orange.
-// Body text keeps >= 4.5:1 contrast in both light and dark.
+// Design tokens: "red, black & white". Clean cool-white surfaces, true-black ink for text and headers, one vivid red for actions
+// and emphasis, and a darker crimson reserved for errors / money owed so the brand red never reads as a warning.
+// Every text pair is checked: body text >= 7:1, muted and button text >= 4.5:1, in both light and dark.
 export const palette = {
   light: {
-    bg: '#F4F1EC', surface: '#FFFFFF', surfaceAlt: '#FAF8F5', text: '#1C1A18', muted: '#6B655D', border: '#E3DED6',
-    primary: '#2B2724', onPrimary: '#FFFFFF', primaryDark: '#1C1A18', soft: '#EEEAE3',
-    accent: '#8A6A2F', accentSoft: '#F3EBD9', danger: '#9A2F3C', dangerSoft: '#F6E8EA',
-    hero: '#2A2320', heroText: '#FFFFFF', heroMuted: '#FFFFFFB3', heroAccent: '#D8BE86',
+    bg: '#F6F6F7', surface: '#FFFFFF', surfaceAlt: '#FAFAFB', text: '#0B0B0C', muted: '#5B5B63', border: '#E6E6EA',
+    primary: '#D71920', onPrimary: '#FFFFFF', primaryDark: '#B01218', soft: '#F1F1F3',
+    accent: '#C4121A', accentSoft: '#FDECEC', danger: '#9E1520', dangerSoft: '#FBE9EA',
+    hero: '#0E0E10', heroText: '#FFFFFF', heroMuted: '#FFFFFFB3', heroAccent: '#FF7A82',
   },
   dark: {
-    bg: '#121110', surface: '#1B1917', surfaceAlt: '#211E1B', text: '#EFEAE2', muted: '#A39C91', border: '#2D2926',
-    primary: '#E2D3B3', onPrimary: '#1C1A18', primaryDark: '#C9B88F', soft: '#26221F',
-    accent: '#C9A75E', accentSoft: '#2E261A', danger: '#E58A94', dangerSoft: '#341D21',
-    hero: '#241E1B', heroText: '#FFFFFF', heroMuted: '#FFFFFFB3', heroAccent: '#D8BE86',
+    bg: '#0A0A0B', surface: '#151517', surfaceAlt: '#1B1B1E', text: '#F5F5F6', muted: '#A3A3AB', border: '#2A2A2E',
+    primary: '#FF4D57', onPrimary: '#0A0A0B', primaryDark: '#E03843', soft: '#232326',
+    accent: '#FF6B73', accentSoft: '#2A1416', danger: '#FF8A91', dangerSoft: '#2E1416',
+    hero: '#16161A', heroText: '#FFFFFF', heroMuted: '#FFFFFFB3', heroAccent: '#FF7A82',
   },
-  // Muted, desaturated tints for icon badges: ink, brass, claret, umber, plum, slate.
-  tint: { ink: '#2B2724', brass: '#8A6A2F', claret: '#9A2F3C', umber: '#6F4E37', plum: '#5E3A55', slate: '#585B66' },
-  tintDark: { ink: '#E2D3B3', brass: '#C9A75E', claret: '#E58A94', umber: '#C79A78', plum: '#C79AB8', slate: '#A9ACB8' },
+  // Icon-badge tints: only reds, black and greys. (Key names are historical: ink=black, brass=red, claret=crimson, umber=rose, plum=maroon, slate=zinc.)
+  tint: { ink: '#111113', brass: '#D71920', claret: '#9E1520', umber: '#C4414C', plum: '#6B1F2B', slate: '#52525B' },
+  tintDark: { ink: '#F5F5F6', brass: '#FF4D57', claret: '#FF8A91', umber: '#F08A92', plum: '#D98A95', slate: '#A1A1AA' },
 } as const;
 export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
-export const radius = { sm: 8, md: 10, lg: 14, pill: 999 } as const;
+export const radius = { sm: 10, md: 12, lg: 18, pill: 999 } as const;
 export const fontSize = { xs: 12, sm: 13, md: 15, lg: 17, xl: 21, xxl: 28 } as const;

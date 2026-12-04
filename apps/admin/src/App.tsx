@@ -57,7 +57,7 @@ export default function App() {
         <button className="mt-4 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-brass-50/80 hover:bg-white/10" onClick={() => supabase.auth.signOut()}><LogOut size={18} />Sign out</button>
       </aside>
       <div className="min-w-0 flex-1">
-        <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-stone-200/70 bg-[#F4F1EC]/90 px-4 py-3 backdrop-blur dark:border-stone-800 dark:bg-[#121110]/90 md:px-8">
+        <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-stone-200/70 bg-[#F6F6F7]/90 px-4 py-3 backdrop-blur dark:border-stone-800 dark:bg-[#0A0A0B]/90 md:px-8">
           <button className="btn-ghost md:hidden" onClick={() => setOpen(true)} aria-label="Open menu"><Menu size={18} /></button>
           <h1 className="text-sm font-bold text-stone-500">{title}</h1>
           <span className="ml-auto flex items-center gap-2 text-xs text-stone-500"><ShieldCheck size={16} className="text-brand" />{session.user.email}</span>
