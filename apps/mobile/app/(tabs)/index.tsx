@@ -99,7 +99,7 @@ export default function Home() {
           <Section title={hi ? 'बकाया सारांश' : 'Balances'} />
           <View style={{ flexDirection: 'row', gap: 12 }}>
             <Pressable onPress={go('/outstanding')} style={{ flex: 1 }}><Card style={{ gap: 4, borderLeftWidth: 3, borderLeftColor: c.tint.ink }}><T size="xs" muted>{hi ? 'लेना' : 'To receive'}</T><T size="xl" bold>{d ? money(d.receivables) : '—'}</T></Card></Pressable>
-            <Pressable onPress={go('/outstanding')} style={{ flex: 1 }}><Card style={{ gap: 4, borderLeftWidth: 3, borderLeftColor: c.danger }}><T size="xs" muted>{hi ? 'देना' : 'To pay'}</T><T size="xl" bold color={c.danger}>{d ? money(d.payables) : '—'}</T></Card></Pressable>
+            <Pressable onPress={go('/outstanding', { tab: 'SUPPLIER' })} style={{ flex: 1 }}><Card style={{ gap: 4, borderLeftWidth: 3, borderLeftColor: c.danger }}><T size="xs" muted>{hi ? 'देना' : 'To pay'}</T><T size="xl" bold color={c.danger}>{d ? money(d.payables) : '—'}</T></Card></Pressable>
           </View>
 
           <Section title="Quick actions" />

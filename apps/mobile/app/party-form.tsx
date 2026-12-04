@@ -10,7 +10,7 @@ import { Banner, Button, Card, Field, NumberField, Screen, T } from '../src/ui/k
 
 const empty = { name: '', nameHi: '', phone: '', address: '', city: '', gstin: '', pan: '', bankName: '', bankAccountNo: '', bankIfsc: '', opening: '', com: '', creditDays: '', creditLimit: '' };
 export default function PartyForm() {
-  const { id, type: tp, name: preName, back } = useLocalSearchParams<{ id?: string; type?: string; name?: string; back?: string }>();
+  const { id, type: tp, name: preName, back, kind: entryKind } = useLocalSearchParams<{ id?: string; type?: string; name?: string; back?: string; kind?: string }>();
   const repo = useRepo(); const router = useRouter();
   const [type, setType] = useState<'CUSTOMER' | 'SUPPLIER'>(tp === 'SUPPLIER' ? 'SUPPLIER' : 'CUSTOMER'); const [f, setF] = useState({ ...empty, name: preName ?? '' }); const [side, setSide] = useState<'DR' | 'CR'>('DR');
   const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const set = (k: keyof typeof empty) => (v: string) => setF((p) => ({ ...p, [k]: v }));
@@ -39,7 +39,7 @@ export default function PartyForm() {
     try {
       const open = Math.abs(toPaise(evaluateMath(f.opening))) * (side === 'CR' ? -1 : 1);
       const input = { name, nameHi: f.nameHi, type, phone: f.phone ? f.phone.replace(/\D/g, '').slice(-10) : undefined, address: f.address, city: f.city, gstin: f.gstin.toUpperCase(), pan: f.pan.toUpperCase(), bankName: f.bankName, bankAccountNo: f.bankAccountNo, bankIfsc: f.bankIfsc.toUpperCase(), openingPaise: open, commissionPct: com, creditDays: Number(f.creditDays) || undefined, creditLimitPaise: f.creditLimit ? toPaise(Math.max(0, evaluateMath(f.creditLimit))) : undefined };
-      if (id) await repo!.updateAccount(id, input); else { const dup = (await repo!.listAccounts({ search: name })).find((a: any) => a.name.toLowerCase() === name.toLowerCase()); if (dup) { setBusy(false); return setErr('A party with this name already exists'); } const nid = await repo!.addAccount(input); if (back === '1') return router.navigate({ pathname: '/(tabs)/entry', params: { party: nid } } as any); }
+      if (id) await repo!.updateAccount(id, input); else { const dup = (await repo!.listAccounts({ search: name })).find((a: any) => a.name.toLowerCase() === name.toLowerCase()); if (dup) { setBusy(false); return setErr('A party with this name already exists'); } const nid = await repo!.addAccount(input); if (back === '1') return router.navigate({ pathname: '/(tabs)/entry', params: { party: nid, ...(entryKind ? { kind: entryKind } : {}) } } as any); }
       router.back();
     } catch (e: any) { setErr(e.message); setBusy(false); }
   };

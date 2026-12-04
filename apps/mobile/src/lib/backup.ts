@@ -1,8 +1,11 @@
 import { gcm } from '@noble/ciphers/aes';
 import { pbkdf2 } from '@noble/hashes/pbkdf2';
 import { sha256 } from '@noble/hashes/sha256';
-import { randomBytes } from '@noble/hashes/utils';
+import { getRandomBytes } from 'expo-crypto';
 import { gunzipSync, gzipSync } from 'fflate';
+
+// Salt / IV must come from the OS: Hermes has no globalThis.crypto, so @noble/hashes' own randomBytes throws "crypto.getRandomValues must be defined" on the phone.
+const randomBytes = (n: number): Uint8Array => getRandomBytes(n);
 
 const b64 = (u: Uint8Array) => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
 const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));

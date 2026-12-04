@@ -87,7 +87,8 @@ describe('ledger', () => {
     await repo.createPurchase({ partyId: sup, date: '2026-04-10', lines: [line] });
     await repo.createExpense({ date: '2026-04-11', amountPaise: 5000, category: 'Rent' });
     const tb = await repo.trialBalance('2026-04-30');
-    expect(tb.totalDr - tb.totalCr).toBe(50000); // difference equals the one-sided customer opening balance
+    expect(tb.totalDr - tb.totalCr).toBe(0); // balanced: the one-sided customer opening balance is shown as its own line
+    expect(tb.rows.find((r: any) => r.id === 'opening-balance-difference')!.cr).toBe(50000);
     const pl = await repo.profitLoss('2026-04-01', '2026-04-30');
     expect(pl).toMatchObject({ sales: 200000, purchases: 211000, commission: 10000, delivery: 1000, expenses: 5000, net: -5000 });
     expect((await repo.itemWiseSales('2026-04-01', '2026-04-30'))[0]).toMatchObject({ item_name: 'Aloo', qty: 100 });
@@ -218,7 +219,8 @@ describe('negative commission (a deduction, e.g. -10%)', () => {
   it('the books stay balanced and commission income is reduced by the deduction', async () => {
     await repo.createSale({ partyId: cust, date: '2026-04-10', lines: [neg, { ...neg, commissionPct: 5 }] });
     const tb = await repo.trialBalance('2026-04-30');
-    expect(tb.totalDr - tb.totalCr).toBe(50000);   // only the customer's opening balance is un-offset
+    expect(tb.totalDr - tb.totalCr).toBe(0);   // the customer's opening balance (50000) shows as its own offsetting line
+    expect(tb.rows.find((r: any) => r.id === 'opening-balance-difference')!.cr).toBe(50000);
     const com = tb.rows.find((r: any) => r.name === 'Commission Income')!;
     expect(com.cr - com.dr).toBe(-7000 + 3500);   // -10% of 70000 and +5% of 70000
   });
@@ -227,6 +229,6 @@ describe('negative commission (a deduction, e.g. -10%)', () => {
     expect(await repo.balance(sup)).toBe(-(70000 - 7000 + 50000));
     await repo.editBill(p.id, { partyId: sup, date: '2026-04-10', lines: [{ ...neg, commissionPct: -20 }] });
     expect(await repo.balance(sup)).toBe(-(70000 - 14000 + 50000));
-    const tb = await repo.trialBalance('2026-04-30'); expect(tb.totalDr - tb.totalCr).toBe(50000);
+    const tb = await repo.trialBalance('2026-04-30'); expect(tb.totalDr - tb.totalCr).toBe(0);
   });
 });

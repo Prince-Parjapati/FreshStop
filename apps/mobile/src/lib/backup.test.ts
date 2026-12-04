@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { randomBytes } from 'node:crypto';
+import { describe, expect, it, vi } from 'vitest';
+// expo-crypto is native; in Node stand in for it with node:crypto (backup.random.test.ts checks the wiring itself).
+vi.mock('expo-crypto', () => ({ getRandomBytes: (n: number) => new Uint8Array(randomBytes(n)) }));
 import { decryptBackup, encryptBackup, envelopeSalt, generateSalt } from './backup';
 
 const dump = { app: 'mandi-khata', version: 1, data: { accounts: Array.from({ length: 800 }, (_, i) => ({ id: 'a' + i, name: 'Customer ' + i, phone: '98765' + String(i).padStart(5, '0') })), transactions: [] } };

@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { FlatList, Linking, Pressable, Text, View } from 'react-native';
-import { Stack, useFocusEffect, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { formatINR } from '@mandimart/shared';
 import { today, useRepo } from '../src/lib/useRepo';
@@ -11,7 +11,7 @@ import { useTheme } from '../src/ui/theme';
 
 export default function Outstanding() {
   const repo = useRepo(); const router = useRouter(); const { lang } = useSettings(); const theme = useTheme(); const c = { ...theme.c, dark: theme.dark }; const dark = theme.dark;
-  const [kind, setKind] = useState<'CUSTOMER' | 'SUPPLIER'>('CUSTOMER'); const [q, setQ] = useState(''); const [rows, setRows] = useState<any[]>([]);
+  const { tab } = useLocalSearchParams<{ tab?: string }>(); const [kind, setKind] = useState<'CUSTOMER' | 'SUPPLIER'>(tab === 'SUPPLIER' ? 'SUPPLIER' : 'CUSTOMER'); const [q, setQ] = useState(''); const [rows, setRows] = useState<any[]>([]);
   const load = useCallback(async (s = q) => { if (repo) setRows(await repo.outstanding(today(), kind, s)); }, [repo, kind, q]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
   const total = rows.reduce((s, r) => s + r.total, 0); const rec = kind === 'CUSTOMER';

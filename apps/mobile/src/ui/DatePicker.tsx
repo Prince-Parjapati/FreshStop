@@ -38,7 +38,7 @@ export function DatePicker({ label, value, onChange, maxDate }: { label: string;
             <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
               {cells.map((d, i) => {
                 const iso = d !== null ? `${y}-${pad(m + 1)}-${pad(d)}` : ''; const sel = d !== null && iso === value; const off = !!maxDate && iso > maxDate; const isToday = iso === localISO();
-                return <View key={i} style={{ width: `${100 / 7}%`, aspectRatio: 1, padding: 2 }}>{d !== null && <Pressable accessibilityRole="button" disabled={off} onPress={() => pick(d)} style={{ flex: 1, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: sel ? c.primary : 'transparent', borderWidth: isToday && !sel ? 1 : 0, borderColor: c.accent, opacity: off ? 0.3 : 1 }}><Text style={{ color: sel ? c.onPrimary : c.text }}>{d}</Text></Pressable>}</View>;
+                return <View key={i} style={{ width: '14.28%', aspectRatio: 1, padding: 2 }}>{d !== null && <Pressable accessibilityRole="button" disabled={off} onPress={() => pick(d)} style={{ flex: 1, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: sel ? c.primary : 'transparent', borderWidth: isToday && !sel ? 1 : 0, borderColor: c.accent, opacity: off ? 0.3 : 1 }}><Text style={{ color: sel ? c.onPrimary : c.text }}>{d}</Text></Pressable>}</View>;
               })}
             </View>
             <View style={{ flexDirection: 'row', gap: 8 }}>

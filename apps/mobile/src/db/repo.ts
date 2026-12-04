@@ -245,6 +245,9 @@ export class Repo {
     const rows = await this.db.all<{ id: string; name: string; type: string }>('SELECT id,name,type FROM accounts WHERE deleted_at IS NULL');
     const out = [];
     for (const a of rows) { const b = await this.balance(a.id, asOf); if (b !== 0) out.push({ ...a, dr: b > 0 ? b : 0, cr: b < 0 ? -b : 0 }); }
+    // Opening balances have no offsetting entry, so show the gap as its own line (like an Opening Balance Equity account) instead of reporting unbalanced books.
+    const gap = out.reduce((s, r) => s + r.dr - r.cr, 0);
+    if (gap !== 0) out.push({ id: 'opening-balance-difference', name: 'Opening balance difference', type: 'OPENING', dr: gap < 0 ? -gap : 0, cr: gap > 0 ? gap : 0 });
     return { rows: out, totalDr: out.reduce((s, r) => s + r.dr, 0), totalCr: out.reduce((s, r) => s + r.cr, 0) };
   }
   /** P&L for period: income = commission + delivery recovered + (sales − purchases margin); expenses = EXPENSE accounts. */

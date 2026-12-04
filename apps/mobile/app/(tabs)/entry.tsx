@@ -125,7 +125,7 @@ export default function Entry() {
       <ChipRow>{chip('SALE', 'Sale')}{chip('PURCHASE', 'Purchase')}{chip('RECEIPT', 'Receipt')}{chip('PAYMENT', 'Payment')}{chip('EXPENSE', 'Kharcha')}</ChipRow>
       <DatePicker label="Date" value={date} onChange={setDate} maxDate={today()} />
       {kind !== 'EXPENSE' && <>
-        <Picker label={partyType === 'SUPPLIER' ? 'Supplier / Farmer' : 'Customer'} placeholder="Select party" value={party} options={partyOpts} onSelect={(o) => pickParty(o.id)} onAdd={(q) => router.push({ pathname: '/party-form', params: { type: partyType, name: q, back: '1' } } as any)} addLabel="+ New party" />
+        <Picker label={partyType === 'SUPPLIER' ? 'Supplier / Farmer' : 'Customer'} placeholder="Select party" value={party} options={partyOpts} onSelect={(o) => pickParty(o.id)} onAdd={(q) => router.push({ pathname: '/party-form', params: { type: partyType, name: q, back: '1', kind } } as any)} addLabel="+ New party" />
         {!!party && <Card style={{ gap: 2 }}><T size="sm" muted>Previous balance</T><Amount paise={prev} bold /></Card>}
       </>}
       {bill ? <>
