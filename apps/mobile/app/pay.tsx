@@ -63,7 +63,7 @@ export default function Pay() {
   return (
     <Screen top><ScrollView contentContainerStyle={{ gap: 12, paddingTop: 40 }}>
       <T size="xl" bold>{trial ? 'Subscribe to Mandi Khata' : lapsed || paid ? 'Renew your subscription' : 'Activate Mandi Khata'}</T>
-      {trial && <Banner text={`Free trial: ${trial.daysLeft} day${trial.daysLeft === 1 ? '' : 's'} left. Subscribe now (₹ per year) and keep all your data and entries.`} />}
+      {trial && <Banner text={`Free trial: ${trial.daysLeft} day${trial.daysLeft === 1 ? '' : 's'} left. Subscribe now (${formatINR(amount, { decimals: false })} per year) and keep all your data and entries.`} />}
       {ended && <Banner tone="error" text={lapsed ? 'Your yearly subscription has expired. Renew to unlock the app — your data on this phone is safe and will be there when you unlock.' : 'Your free trial has ended. Subscribe to unlock the app — your data on this phone is safe and will be there when you unlock.'} />}
       {paid && daysToExpiry !== null && <Banner text={`Your subscription ends in ${daysToExpiry} day${daysToExpiry === 1 ? '' : 's'}. Renewing now adds 12 months after your current end date — no days are lost.`} />}
       <Card>
