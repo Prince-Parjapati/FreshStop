@@ -207,3 +207,26 @@ describe('ledger', () => {
     expect(sm.count).toBe(3); expect(sm.total).toBeGreaterThan(0);
   });
 });
+
+describe('negative commission (a deduction, e.g. -10%)', () => {
+  const neg = { itemName: 'Aloo', qty: 100, unit: 'KG', ratePaise: 700, commissionPct: -10, deliveryPaise: 50000 };
+  it('a sale with -10% commission saves and the party owes gross - 10% + delivery', async () => {
+    const r = await repo.createSale({ partyId: cust, date: '2026-04-10', lines: [neg] });   // gross 70000, commission -7000, delivery 50000
+    expect(r.voucherNo).toBe('SL-2026-00001');
+    expect(await repo.balance(cust)).toBe(50000 + 70000 - 7000 + 50000);
+  });
+  it('the books stay balanced and commission income is reduced by the deduction', async () => {
+    await repo.createSale({ partyId: cust, date: '2026-04-10', lines: [neg, { ...neg, commissionPct: 5 }] });
+    const tb = await repo.trialBalance('2026-04-30');
+    expect(tb.totalDr - tb.totalCr).toBe(50000);   // only the customer's opening balance is un-offset
+    const com = tb.rows.find((r: any) => r.name === 'Commission Income')!;
+    expect(com.cr - com.dr).toBe(-7000 + 3500);   // -10% of 70000 and +5% of 70000
+  });
+  it('purchase (add and deduct modes) and edit also accept a negative commission', async () => {
+    const p = await repo.createPurchase({ partyId: sup, date: '2026-04-10', lines: [neg] });
+    expect(await repo.balance(sup)).toBe(-(70000 - 7000 + 50000));
+    await repo.editBill(p.id, { partyId: sup, date: '2026-04-10', lines: [{ ...neg, commissionPct: -20 }] });
+    expect(await repo.balance(sup)).toBe(-(70000 - 14000 + 50000));
+    const tb = await repo.trialBalance('2026-04-30'); expect(tb.totalDr - tb.totalCr).toBe(50000);
+  });
+});

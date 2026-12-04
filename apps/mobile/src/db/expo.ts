@@ -5,7 +5,13 @@ import { Repo } from './repo';
 
 let repo: Repo | null = null;
 let inflight = 0;
-const track = async <T>(op: () => Promise<T>): Promise<T> => { inflight++; try { return await op(); } finally { inflight--; } };
+/** expo-sqlite wraps the real SQLite error as "Call to function 'NativeStatement.finalizeAsync' has been rejected. → Caused by: <real error>". Show only the real one. */
+export const unwrapDbError = (e: unknown): Error => {
+  const m = String((e as any)?.message ?? e); const i = m.lastIndexOf('Caused by:');
+  const real = i >= 0 ? m.slice(i + 10).replace(/^\s*(Error code[^:]*:\s*)?/, '').trim() : '';
+  return real ? Object.assign(new Error(real), { cause: e }) : (e as Error);
+};
+const track = async <T>(op: () => Promise<T>): Promise<T> => { inflight++; try { return await op(); } catch (e) { throw unwrapDbError(e); } finally { inflight--; } };
 /** Resolves once no database call is running (or after maxMs). Call before anything that tears the JS runtime down (OTA reload). */
 export async function quiesceDb(maxMs = 4000) {
   const t = Date.now();

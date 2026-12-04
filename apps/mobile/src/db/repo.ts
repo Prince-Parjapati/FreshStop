@@ -108,8 +108,12 @@ export class Repo {
       await this.db.run('INSERT INTO transactions(id,type,voucher_no,date,party_id,narration,total_paise,prev_balance_paise,mode,ref_no,cheque_date,cheque_no,bank_name,cleared,updated_at,device_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
         [t.id, t.type, vno, t.date, t.partyId ?? null, t.narration ?? null, t.total, t.prevBal ?? null, t.mode ?? null, t.refNo ?? null, t.chequeDate ?? null, t.chequeNo ?? null, t.bankName ?? null, t.cleared === false ? 0 : 1, this.now(), this.deviceId]);
     }
-    for (const l of lines) if ((l.dr ?? 0) || (l.cr ?? 0))
-      await this.db.run('INSERT INTO transaction_lines(id,txn_id,account_id,debit_paise,credit_paise) VALUES (?,?,?,?,?)', [uid(), t.id, l.account, l.dr ?? 0, l.cr ?? 0]);
+    for (const l of lines) {
+      // The table only holds non-negative amounts, one side per row. A negative amount (e.g. a -10% commission = a deduction)
+      // is the same entry on the opposite side, so post the net: Cr -7,000 on Commission becomes Dr 7,000. Totals stay balanced.
+      const net = (l.dr ?? 0) - (l.cr ?? 0);
+      if (net !== 0) await this.db.run('INSERT INTO transaction_lines(id,txn_id,account_id,debit_paise,credit_paise) VALUES (?,?,?,?,?)', [uid(), t.id, l.account, net > 0 ? net : 0, net < 0 ? -net : 0]);
+    }
     for (let i = 0; i < bills.length; i++) {
       const b = bills[i]!, c = calc[i]!;
       await this.db.run('INSERT INTO bill_items(id,txn_id,item_id,item_name,qty,unit,rate_paise,gross_paise,commission_pct,commission_paise,delivery_paise,net_paise) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
