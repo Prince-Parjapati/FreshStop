@@ -26,7 +26,7 @@ export function DatePicker({ label, value, onChange, maxDate }: { label: string;
         style={{ minHeight: 48, borderRadius: radius.md, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, paddingHorizontal: 14, justifyContent: 'center' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Ionicons name="calendar-outline" size={20} color={c.muted} accessible={false} /><Text style={{ color: c.text, fontSize: 16 }}>{fmtDMY(value) || 'Select date'}</Text></View>
       </Pressable>
-      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+      <Modal visible={open} transparent statusBarTranslucent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable style={{ flex: 1, backgroundColor: '#000A', justifyContent: 'center', padding: 24 }} onPress={() => setOpen(false)}>
           <Pressable style={{ backgroundColor: c.surface, borderRadius: radius.lg, padding: 16, gap: 10 }} onPress={() => {}}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>

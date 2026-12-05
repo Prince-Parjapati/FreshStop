@@ -63,6 +63,13 @@ export function whatsappMessage(d: SlipData): string {
   m += `⏮️ *${l.prev}:* ${bal(prev, lang)}\n${line}\n🔴 *${l.total}:* *${bal(closing, lang)}*\n${line}\n🙏 ${l.thanks}`;
   return m;
 }
+/** Same slip without the item lines: used when the full message is too long to fit in a WhatsApp link. */
+export function whatsappShortMessage(d: SlipData): string {
+  const lang = d.lang ?? 'en', l = L[lang], t = d.txn, isBill = t.type === 'SALE' || t.type === 'PURCHASE';
+  const prev = d.prevBalance ?? 0, closing = closingOf(t, prev); const line = '━━━━━━━━━━━━━━━━━━━━━';
+  return `🏪 *${(d.shop.name || 'Mandi Khata').toUpperCase()}*\n${line}\n📄 *${l[t.type as 'SALE'] ?? t.type}* · ${t.voucher_no} · ${t.date}\n👤 ${d.party}\n`
+    + `🧾 *${isBill ? (t.type === 'PURCHASE' ? l.net : l.cur) : l.amount}: ${formatINR(t.total_paise)}*\n⏮️ ${l.prev}: ${bal(prev, lang)}\n🔴 *${l.total}:* *${bal(closing, lang)}*\n${line}\n🙏 ${l.thanks}`;
+}
 export function statementHtml(shop: string, party: string, from: string, to: string, ledger: { opening: number; rows: any[]; closing: number }): string {
   const side = (v: number) => (v >= 0 ? 'Dr' : 'Cr');
   const cls = (v: number) => (v > 0 ? 'dr' : v < 0 ? 'cr' : '');
@@ -77,4 +84,4 @@ export function statementHtml(shop: string, party: string, from: string, to: str
 export const reminderText = (name: string, balance: number, shop: string, hi = true) =>
   hi ? `नमस्ते ${name} जी, ${shop} की ओर से: आपका बकाया ${formatINR(balance, { decimals: false })} है। कृपया जल्द भुगतान करें। धन्यवाद 🙏`
      : `Hello ${name}, your outstanding balance with ${shop} is ${formatINR(balance, { decimals: false })}. Please pay soon. Thank you.`;
-export const waLink = (phone: string | null | undefined, text: string) => `https://wa.me/${phone ? (phone.length === 10 ? '91' + phone : phone) : ''}?text=${encodeURIComponent(text)}`;
+export { waLink } from './whatsapp';

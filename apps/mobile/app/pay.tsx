@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { KScroll as ScrollView } from '../src/ui/kit';
 import { Linking, View } from 'react-native';
+import { openWhatsApp } from '../src/lib/share';
 import { formatINR, paymentSubmitSchema } from '@mandimart/shared';
 import { supabase } from '../src/lib/supabase';
 import { useRouter } from 'expo-router';
@@ -85,7 +86,7 @@ export default function Pay() {
           <Button label="I have paid — submit" onPress={submit} loading={busy} />
         </>
       )}
-      {!!settings.whatsapp && <Button kind="ghost" label="Contact admin on WhatsApp" onPress={() => Linking.openURL(`https://wa.me/${settings.whatsapp}`)} />}
+      {!!settings.whatsapp && <Button kind="ghost" label="Contact admin on WhatsApp" onPress={() => openWhatsApp(String(settings.whatsapp), `Hello, I need help with my Mandi Khata subscription${profile?.user_code ? ' (code ' + profile.user_code + ')' : ''}.`)} />}
       {(trial || live) && <Button kind="ghost" label="Back to app" onPress={() => router.replace('/(tabs)')} />}
       <View><Button kind="ghost" label="Logout" onPress={() => supabase.auth.signOut()} /></View>
     </ScrollView></Screen>

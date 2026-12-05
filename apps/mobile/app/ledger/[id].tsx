@@ -1,13 +1,13 @@
 import { useCallback, useState } from 'react';
-import { Alert, FlatList, Linking, Pressable, View } from 'react-native';
+import { Alert, FlatList, Pressable, View } from 'react-native';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { formatINR } from '@mandimart/shared';
 import { Button, Card, Chip, ChipRow, Empty, Screen, T } from '../../src/ui/kit';
 import { daysAgoISO } from '@mandimart/shared';
 import { DatePicker, fmtDMY } from '../../src/ui/DatePicker';
 import { today, useRepo } from '../../src/lib/useRepo';
-import { sharePdf } from '../../src/lib/share';
-import { reminderText, statementHtml, waLink } from '../../src/lib/slip';
+import { openWhatsApp, sharePdf } from '../../src/lib/share';
+import { reminderText, statementHtml } from '../../src/lib/slip';
 import { useSettings } from '../../src/i18n';
 import { useTheme } from '../../src/ui/theme';
 
@@ -21,7 +21,7 @@ export default function Ledger() {
   const [from, to] = range();
   const load = useCallback(async () => { if (!repo) return; setAcc(await repo.getAccount(id)); setLed(await repo.ledger(id, from, to)); setSel(new Set()); }, [repo, id, from, to]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
-  const remind = async () => { const co = await repo!.company(); const b = led.closing; Linking.openURL(waLink(acc.phone, reminderText(acc.name, b, co?.name || 'Mandi Khata', lang === 'hi'))); };
+  const remind = async () => { const co = await repo!.company(); const b = led.closing; await openWhatsApp(acc.phone, reminderText(acc.name, b, co?.name || 'Mandi Khata', lang === 'hi')); };
   const delSel = () => Alert.alert(`Delete ${sel.size} entries?`, 'They move to the Recycle Bin for 30 days.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: async () => { await repo!.softDeleteMany([...sel]); load(); } }]);
   const toggle = (k: string) => setSel((p) => { const n = new Set(p); n.has(k) ? n.delete(k) : n.add(k); return n; });
   const over = acc?.credit_limit_paise && led && led.closing > acc.credit_limit_paise;

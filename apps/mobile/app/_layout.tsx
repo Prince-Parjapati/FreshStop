@@ -7,7 +7,7 @@ import { supabase } from '../src/lib/supabase';
 import { checkLicence, clearLicence, watchLicence } from '../src/lib/licence';
 import { routeFor } from '../src/lib/route';
 import { startCloudAutoBackup } from '../src/lib/cloud';
-import { getRepo } from '../src/db/expo';
+import { getRepo, syncRepoToSession } from '../src/db/expo';
 import { hasClaims } from '../src/lib/licence';
 import { useApp } from '../src/lib/store';
 import { startAutoUpdate } from '../src/lib/ota';
@@ -34,6 +34,7 @@ function Root() {
     const { data } = supabase.auth.onAuthStateChange((e, s) => {
       setAuthed(!!s);
       if (e === 'SIGNED_OUT') { clearLicence(); setGate(null); }
+      if (e === 'SIGNED_OUT' || e === 'SIGNED_IN' || e === 'USER_UPDATED') setTimeout(syncRepoToSession, 0);   // deferred: supabase-js deadlocks if its own calls run inside this callback. Never keep one account's books open for the next
     });
     return () => data.subscription.unsubscribe();
   }, []);

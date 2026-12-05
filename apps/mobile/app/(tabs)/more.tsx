@@ -8,6 +8,7 @@ import { clearLicence } from '../../src/lib/licence';
 import { publicSettings } from '../../src/lib/shop';
 import { otaInfo, useOta } from '../../src/lib/ota';
 import { deleteAllCloud } from '../../src/lib/cloud';
+import { openWhatsApp } from '../../src/lib/share';
 import { useSettings, useT } from '../../src/i18n';
 import { useTheme } from '../../src/ui/theme';
 import { typeMeta } from '../../src/ui/meta';
@@ -44,7 +45,7 @@ export default function More() {
       {group('Help & account', [
         item('language', c.tint.ink, `${t('language')}: ${lang === 'hi' ? 'हिन्दी → English' : 'English → हिन्दी'}`, () => setLang(lang === 'hi' ? 'en' : 'hi')),
         item('card', c.tint.brass, 'Subscription', go('/pay')),
-        item('chatbubbles', c.tint.slate, t('supportTickets'), go('/support')), ...(wa ? [item('logo-whatsapp', c.tint.ink, t('support'), () => Linking.openURL(`https://wa.me/${wa}`))] : []),
+        item('chatbubbles', c.tint.slate, t('supportTickets'), go('/support')), ...(wa ? [item('logo-whatsapp', c.tint.ink, t('support'), () => openWhatsApp(wa, 'Hello, I need help with Mandi Khata.'))] : []),
         item('download', c.tint.plum, t('update'), checkUpdate), item('log-out', c.muted, t('logout'), signOut),
         item('person-remove', c.danger, t('deleteAccount'), deleteAccount, true, true)])}
       {!!upd && <Banner text={upd} />}

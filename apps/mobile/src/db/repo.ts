@@ -70,7 +70,6 @@ export class Repo {
   }
   async getItem(id: string) { return (await this.db.all<any>('SELECT * FROM items WHERE id=?', [id]))[0] ?? null; }
   async restoreItem(id: string) { await this.db.run('UPDATE items SET deleted_at=NULL, updated_at=? WHERE id=?', [this.now(), id]); }
-  async setItemRate(name: string, ratePaise: number) { await this.db.run('UPDATE items SET default_rate_paise=?, updated_at=? WHERE lower(name)=lower(?) AND deleted_at IS NULL', [ratePaise, this.now(), name]); }
 
   /** Balance of a ledger account: opening + Σ(debit − credit). Positive = Dr (receivable for customers). */
   async balance(accountId: string, upToDate?: string): Promise<number> {
@@ -237,8 +236,15 @@ export class Repo {
   }
   async softDeleteMany(ids: string[]) { await this.atomic(async () => { for (const id of ids) await this.softDelete(id); }); }
   async billItems(txnId: string) { return this.db.all<any>('SELECT * FROM bill_items WHERE txn_id=?', [txnId]); }
-  async lastRate(partyId: string, itemName: string) {
-    const r = await this.db.all<{ rate_paise: number; commission_pct: number }>('SELECT b.rate_paise, b.commission_pct FROM bill_items b JOIN transactions t ON t.id=b.txn_id WHERE t.party_id=? AND b.item_name=? AND t.deleted_at IS NULL ORDER BY t.date DESC, t.rowid DESC LIMIT 1', [partyId, itemName]);
+  /**
+   * The rate last billed to this party for this item, on the same kind of bill (a sale rate never prefills a purchase and vice versa).
+   * Case-insensitive on the item name; a zero rate is never "a price".
+   */
+  async lastRate(partyId: string, itemName: string, type?: 'SALE' | 'PURCHASE') {
+    const r = await this.db.all<{ rate_paise: number; commission_pct: number }>(
+      `SELECT b.rate_paise, b.commission_pct FROM bill_items b JOIN transactions t ON t.id=b.txn_id
+       WHERE t.party_id=? AND lower(b.item_name)=lower(?) AND t.deleted_at IS NULL AND b.rate_paise>0 ${type ? 'AND t.type=?' : ''}
+       ORDER BY t.date DESC, t.rowid DESC LIMIT 1`, type ? [partyId, itemName.trim(), type] : [partyId, itemName.trim()]);
     return r[0] ?? null;
   }
   async trialBalance(asOf: string) {

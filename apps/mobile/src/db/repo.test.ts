@@ -106,6 +106,19 @@ describe('ledger', () => {
     expect((await repo.lastRate(cust, 'Aloo'))?.rate_paise).toBe(2000);
     expect((await repo.counts()).vouchers).toBe(1);
   });
+  it('last rate is per party, per bill kind, case-insensitive, and never a zero rate', async () => {
+    const other = await repo.addAccount({ name: 'Other Cust', type: 'CUSTOMER' });
+    await repo.createSale({ partyId: cust, date: '2026-04-10', lines: [line] });                            // Aloo @ 20 to cust
+    expect((await repo.lastRate(other, 'Aloo', 'SALE'))).toBeNull();                                           // another party's price is never reused
+    expect((await repo.lastRate(cust, 'aloo', 'SALE'))?.rate_paise).toBe(2000);                              // case-insensitive
+    expect((await repo.lastRate(cust, 'Aloo', 'PURCHASE'))).toBeNull();                                       // a sale rate never prefills a purchase
+    expect((await repo.lastRate(cust, 'Gobhi', 'SALE'))).toBeNull();                                         // never billed -> no price
+  });
+  it('billing an item never rewrites its default rate (an item with no rate stays unpriced)', async () => {
+    const iid = await repo.addItem({ name: 'Methi', unit: 'KG' });
+    await repo.createSale({ partyId: cust, date: '2026-04-10', lines: [{ ...line, itemName: 'Methi', ratePaise: 7700 }] });
+    expect((await repo.getItem(iid)).default_rate_paise).toBe(0);
+  });
   it('edit bill keeps voucher no, re-posts balances and stays balanced', async () => {
     const r = await repo.createSale({ partyId: cust, date: '2026-04-10', lines: [line] });
     const e = await repo.editBill(r.id, { partyId: cust, date: '2026-04-10', lines: [{ ...line, qty: 50 }, { ...line, itemName: 'Pyaz', qty: 10, ratePaise: 3000 }] });

@@ -5,7 +5,7 @@ import { checkLicence, clearLicence } from '../src/lib/licence';
 import { useApp } from '../src/lib/store';
 import { Banner, Button, Screen, T } from '../src/ui/kit';
 import { useState } from 'react';
-import { Linking } from 'react-native';
+import { openWhatsApp } from '../src/lib/share';
 import { publicSettings } from '../src/lib/shop';
 
 const MSG: Record<string, string> = {
@@ -18,7 +18,7 @@ const MSG: Record<string, string> = {
 export default function Locked() {
   const { gate, setGate } = useApp(); const router = useRouter(); const [busy, setBusy] = useState(false); const [still, setStill] = useState(false);
   const retry = async () => { setBusy(true); const g = await checkLicence(); setGate(g); setStill(g.kind !== 'OK' && g.kind !== 'WARN'); setBusy(false); };
-  const whatsapp = async () => { const s = await publicSettings().catch(() => ({} as any)); if (s.whatsapp) Linking.openURL(`https://wa.me/${s.whatsapp}?text=${encodeURIComponent('Hello, I need help with my Mandi Khata account.')}`); };
+  const whatsapp = async () => { const s = await publicSettings().catch(() => ({} as any)); if (s.whatsapp) await openWhatsApp(String(s.whatsapp), 'Hello, I need help with my Mandi Khata account.'); };
   return (
     <Screen top style={{ justifyContent: 'center', gap: 16 }}>
       <T size="xl" bold>App locked</T><T muted>{MSG[gate?.kind ?? ''] ?? 'Verification needed.'}</T>

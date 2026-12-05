@@ -12,3 +12,6 @@ ios
 .DS_Store
 coverage
 credentials.json
+
+# the local WhatsApp native module keeps its Android source in an "android" folder; that source must be tracked (its build output stays ignored via "build")
+!apps/mobile/modules/*/android

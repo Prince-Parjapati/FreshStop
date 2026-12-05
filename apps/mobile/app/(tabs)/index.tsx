@@ -14,7 +14,8 @@ import { lastBackupAt } from '../../src/lib/backupMeta';
 import { useOta } from '../../src/lib/ota';
 import { useApk } from '../../src/lib/apk';
 import { cloudCopyExists } from '../../src/lib/cloud';
-import { reminderText, waLink } from '../../src/lib/slip';
+import { reminderText } from '../../src/lib/slip';
+import { openWhatsApp } from '../../src/lib/share';
 import { useSettings, useT } from '../../src/i18n';
 import { useTheme } from '../../src/ui/theme';
 import { typeMeta } from '../../src/ui/meta';
@@ -122,7 +123,7 @@ export default function Home() {
           {rows.slice(0, 5).map((r) => (
             <Row key={r.partyId} icon="person" tint={c.tint.claret} title={r.name} sub={r.b90p > 0 ? `${formatINR(r.b90p, { decimals: false })} older than 90 days` : r.oldest ? `Since ${fmtDMY(r.oldest).slice(0, 5)}` : 'Opening balance'}
               onPress={go(`/ledger/${r.partyId}`)} right={<View style={{ alignItems: 'flex-end', gap: 4 }}><T bold>{money(r.total)}</T>
-                <Pressable accessibilityLabel={`WhatsApp reminder to ${r.name}`} hitSlop={10} onPress={() => Linking.openURL(waLink(r.phone, reminderText(r.name, r.total, shop || 'Mandi Khata', hi)))}><Ionicons name="logo-whatsapp" size={22} color={c.tint.ink} /></Pressable></View>} />))}
+                <Pressable accessibilityLabel={`WhatsApp reminder to ${r.name}`} hitSlop={10} onPress={() => openWhatsApp(r.phone, reminderText(r.name, r.total, shop || 'Mandi Khata', hi))}><Ionicons name="logo-whatsapp" size={22} color={c.tint.ink} /></Pressable></View>} />))}
         </View>
       </ScrollView>
     </View>

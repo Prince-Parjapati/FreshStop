@@ -78,10 +78,24 @@ export default function Entry() {
   }));
   const patchLine = (i: number, p: Partial<Line>) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...p } : l)));
   const pickParty = (id: string) => { setParty(id); const p = parties.find((x) => x.id === id); if (p?.default_commission_pct && !lines.some((l) => l.itemName)) setLines((ls) => ls.map((l) => ({ ...l, com: String(p.default_commission_pct) }))); };
+  /**
+   * Choosing an item fills the rate ONLY from a price the user actually set: this party's last rate for this item on the same kind of bill,
+   * else the item's own default rate. An item with neither starts with an empty rate: nothing is guessed, and a price left over from the
+   * item previously on this line is cleared (before, switching items kept the old item's rate and total). Commission is never auto-filled
+   * from an earlier bill: it comes from what you type, or the party's own default.
+   */
   const pickItem = async (i: number, name: string, unit?: string, defRate?: number) => {
-    const last = party ? await repo!.lastRate(party, name) : null;
-    const rate = last?.rate_paise ?? defRate; const q = evaluateMath(lines[i]?.qty ?? '');
-    patchLine(i, { itemName: name, ...(unit ? { unit } : {}), ...(rate ? { rate: r2(rate / 100), total: q > 0 ? r2((q * rate) / 100) : '' } : {}) });   // commission is never auto-filled from an earlier bill: it comes from what you type, or the party's own default
+    const last = party ? await repo!.lastRate(party, name, kind === 'SALE' || kind === 'PURCHASE' ? kind : undefined) : null;
+    const rate = last?.rate_paise || defRate || 0;
+    setLines((ls) => ls.map((l, j) => {
+      if (j !== i) return l;
+      const q = evaluateMath(l.qty);
+      const switched = !!l.itemName && l.itemName.trim().toLowerCase() !== name.trim().toLowerCase();
+      const n: Line = { ...l, itemName: name, ...(unit ? { unit } : {}) };
+      if (rate) { n.rate = r2(rate / 100); n.total = q > 0 ? r2((q * rate) / 100) : ''; }
+      else if (switched) { n.rate = ''; n.total = ''; }
+      return n;
+    }));
   };
   const reset = () => { fromParam.current = false; setLines([blank()]); setAmt(''); setCat(''); setEditId(null); setDate(today()); setNarr(''); setUtr(''); setChequeNo(''); setBank(''); setChequeDate(today()); setMode('CASH'); setParty(''); setPrev(0); router.setParams({ edit: undefined, dup: undefined, kind: undefined, party: undefined } as any); };
 
@@ -99,9 +113,9 @@ export default function Entry() {
         if (!ls.length || ls.some((l) => !l.itemName.trim() || !(evaluateMath(l.qty) > 0) || !(paise(l.total) > 0))) throw new Error('Enter item, qty and rate (or total) on every line');
         if (ls.some((l) => Math.abs(pct(l.com)) > 100)) throw new Error('Commission cannot exceed 100%');
         const payload = { partyId: party, date, narration: narr || undefined, lines: ls.map((l) => ({ itemName: l.itemName.trim(), qty: evaluateMath(l.qty), unit: l.unit, ratePaise: paise(l.rate), grossPaise: paise(l.total), commissionPct: pct(l.com), deliveryPaise: paise(l.del) })) };
-        for (const l of ls) if (!items.some((x) => x.name.toLowerCase() === l.itemName.trim().toLowerCase())) await repo.addItem({ name: l.itemName.trim(), unit: l.unit, ratePaise: paise(l.rate) });
+        // an item typed on the fly is created WITHOUT a default rate (the rate on this bill belongs to this bill / this party, not to the item)
+        for (const l of ls) if (!items.some((x) => x.name.toLowerCase() === l.itemName.trim().toLowerCase())) await repo.addItem({ name: l.itemName.trim(), unit: l.unit });
         r = editId ? await repo.editBill(editId, payload) : kind === 'SALE' ? await repo.createSale(payload) : await repo.createPurchase(payload);
-        for (const l of ls) await repo.setItemRate(l.itemName.trim(), paise(l.rate)); // remember last rate as item default
       } else if (kind === 'EXPENSE') {
         if (!(evaluateMath(amt) > 0)) throw new Error('Enter amount');
         r = await repo.createExpense({ date, amountPaise: paise(amt), category: cat || 'Kharcha' });

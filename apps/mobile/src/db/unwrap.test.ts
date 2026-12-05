@@ -1,6 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
-vi.mock('expo-sqlite', () => ({}));
-import { unwrapDbError } from './expo';
+import { describe, expect, it } from 'vitest';
+import { unwrapDbError } from './dbName';
 
 describe('unwrapDbError', () => {
   it('shows the real SQLite error instead of the finalizeAsync wrapper', () => {

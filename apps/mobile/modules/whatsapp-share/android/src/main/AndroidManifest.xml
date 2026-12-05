@@ -1,0 +1,19 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Android 11+ package visibility: lets the app detect WhatsApp / WhatsApp Business. -->
+  <queries>
+    <package android:name="com.whatsapp" />
+    <package android:name="com.whatsapp.w4b" />
+  </queries>
+
+  <application>
+    <provider
+      android:name="expo.modules.whatsappshare.WhatsAppShareFileProvider"
+      android:authorities="${applicationId}.whatsappshare"
+      android:exported="false"
+      android:grantUriPermissions="true">
+      <meta-data
+        android:name="android.support.FILE_PROVIDER_PATHS"
+        android:resource="@xml/whatsapp_share_paths" />
+    </provider>
+  </application>
+</manifest>

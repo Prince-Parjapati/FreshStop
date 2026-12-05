@@ -1,11 +1,12 @@
 import { useCallback, useState } from 'react';
-import { FlatList, Linking, Pressable, Text, View } from 'react-native';
+import { FlatList, Pressable, Text, View } from 'react-native';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { formatINR } from '@mandimart/shared';
 import { today, useRepo } from '../src/lib/useRepo';
 import { Card, Empty, Screen, SearchBar, Segmented, T } from '../src/ui/kit';
-import { reminderText, waLink } from '../src/lib/slip';
+import { reminderText } from '../src/lib/slip';
+import { openWhatsApp } from '../src/lib/share';
 import { useSettings } from '../src/i18n';
 import { useTheme } from '../src/ui/theme';
 
@@ -15,7 +16,7 @@ export default function Outstanding() {
   const load = useCallback(async (s = q) => { if (repo) setRows(await repo.outstanding(today(), kind, s)); }, [repo, kind, q]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
   const total = rows.reduce((s, r) => s + r.total, 0); const rec = kind === 'CUSTOMER';
-  const remind = async (r: any) => { const co = await repo!.company(); Linking.openURL(waLink(r.phone, reminderText(r.name, r.total, co?.name || 'Mandi Khata', lang === 'hi'))); };
+  const remind = async (r: any) => { const co = await repo!.company(); await openWhatsApp(r.phone, reminderText(r.name, r.total, co?.name || 'Mandi Khata', lang === 'hi')); };
   const AGE = [dark ? '#6B6B73' : '#C9C9CF', c.accent, c.tint.umber, c.danger] as const;
   const bar = (r: any) => { const parts = [[r.b0_30, AGE[0]], [r.b31_60, AGE[1]], [r.b61_90, AGE[2]], [r.b90p, AGE[3]]] as const; return <View style={{ flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: c.border }}>{parts.map(([v, col], i) => v > 0 ? <View key={i} style={{ flex: v, backgroundColor: col }} /> : null)}</View>; };
   return (
